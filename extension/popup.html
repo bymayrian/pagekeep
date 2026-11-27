@@ -1,0 +1,17 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>留页</title><link rel="stylesheet" href="ui.css"></head>
+<body class="popup">
+<header><a class="brand" id="library" href="#" title="打开收藏库"><span class="mark">留</span>留页 <span class="en">PAGEKEEP</span></a><button id="settings" class="quiet" aria-label="打开设置">设置</button></header>
+<main>
+<label class="eyebrow title-label" for="pageTitle">收藏名称 <span>可修改，保存时生效</span></label><textarea id="pageTitle" class="title-input" rows="2" maxlength="300" placeholder="读取当前网页…" aria-describedby="titleHint" disabled></textarea><span id="titleHint" class="title-hint">默认使用网页标题；留空沿用默认名称。</span><p id="pageDomain" class="muted domain"></p>
+<div id="recording" class="recording" hidden><span class="dot"></span><span id="recordingLabel">OBS 正在录制</span><button id="stop" class="stop">停止并保存</button></div>
+<section class="actions" aria-label="选择保存方式">
+<details open><summary><span class="action-icon">▧</span><span><strong>截图</strong><small>留住排版、配色和细节</small></span><span class="chevron">⌄</span></summary><div class="segments"><button data-mode="viewport">当前画面</button><button data-mode="full">整页</button><button data-mode="region">选区域</button></div></details>
+<button id="record" class="action"><span class="action-icon">◉</span><span><strong>录屏</strong><small>用 OBS 留住交互和动效</small></span><span class="chevron">→</span></button>
+<button data-mode="archive" class="action"><span class="action-icon">▤</span><span><strong>网页存档</strong><small>保存已加载页面，供离线打开</small></span><span class="chevron">→</span></button>
+<button data-mode="resources" class="action"><span class="action-icon code">&lt;/&gt;</span><span><strong>前端资源</strong><small>收集页面 DOM、样式、脚本和素材</small></span><span class="chevron">→</span></button>
+</section>
+<section id="recordPanel" class="record-panel" hidden><div class="row"><h2>确认录制画面</h2><div><button id="openOBS" class="quiet">打开 OBS</button> <button id="refreshPreview" class="quiet">刷新预览</button></div></div><img id="preview" alt="OBS 当前输出画面预览" hidden><p id="obsInfo" class="muted" role="status" aria-live="polite">正在连接 OBS…</p><button id="obsSettings" class="quiet" hidden>设置 OBS 连接 →</button><label class="check"><input id="confirmPreview" type="checkbox" disabled>画面正确，开始录这个网站</label><button id="start" class="primary wide" disabled>开始录制</button><p class="hint">首次使用需在设置中连接 OBS；以后会自动启动并连接。OBS 捕获范围以预览为准，窗口和音频可在 OBS 中调整。</p></section>
+<details class="notes"><summary>备注与标签 <span class="muted">选填</span></summary><label>喜欢哪里<textarea id="note" rows="2" placeholder="例如：首屏的滚动过渡"></textarea></label><label>标签<input id="tags" placeholder="动效，排版，导航"></label></details>
+<p id="status" role="status" aria-live="polite">每次由你选择，内容保存在本机。</p>
+</main><footer><span id="connection" class="muted">检查本地助手…</span><button id="openLibrary" class="quiet">打开收藏库 ↗</button></footer>
+<script type="module" src="popup.js"></script></body></html>

@@ -1,0 +1,5 @@
+.local/
+收藏库/
+output/
+node_modules/
+.DS_Store

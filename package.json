@@ -1,0 +1,14 @@
+{
+  "name": "pagekeep",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "留页 — Chrome 网站收藏与 OBS 录制",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node companion/server.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "check": "node scripts/check.mjs"
+  }
+}
