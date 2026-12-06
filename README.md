@@ -1,6 +1,8 @@
-# 留页 · Chrome 网站收藏
+# 留页 · PageKeep
 
-留页是一个 macOS 上使用的 Chrome 扩展。打开喜欢的网页，可以按需截图、用 OBS 录下交互、保存离线存档，或收集前端资源。内容保存在本机，之后可以在收藏库里按标题、备注或标签找回来。
+**中文** | [English](#english)
+
+**留页（PageKeep）** 是给设计师与产品人做的网页灵感收藏夹（macOS Chrome 扩展）。看到惊艳的网页排版、配色与交互动效时，可以随手按需截图、联动 OBS 录下高帧率交互动效、保存离线快照，或收集前端公开资源。所有内容保存在本机收藏库，之后可随时按标题、备注或标签检索回看。
 
 ## 第一次使用
 
@@ -9,7 +11,7 @@
 可以从 GitHub 下载源码并解压，也可以用 Git 克隆。
 
 ```sh
-git clone https://github.com/rw174655-ux/pagekeep.git
+git clone https://github.com/bymayrian/pagekeep.git
 cd pagekeep
 ```
 
@@ -97,3 +99,37 @@ OBS 接口行为已对照 [官方录制接口实现](https://github.com/obsproje
 ## 许可证
 
 本项目采用 [MIT 许可证](LICENSE)。
+
+---
+
+<a id="english"></a>
+
+## English
+
+**PageKeep (留页)** is a local-first Chrome extension for designers and product builders on macOS to save inspiring web designs before they change or go offline.
+
+Whenever you come across great typography, layout, or motion design, PageKeep lets you capture it directly into a searchable local library—with tags, notes, and zero cloud dependencies:
+
+- **Screenshots**: Viewport PNG, stitched full-page PNG (pausing CSS animations & deduplicating sticky headers), or region selection.
+- **Motion Recording**: Paired with **OBS Studio** (`obs-websocket` 5.3+) for 60fps MP4 interaction & motion capture straight into your collection folder.
+- **Offline Web Snapshots**: Single-file MHTML archives for offline inspection.
+- **Frontend Assets**: Collect publicly served DOM, stylesheets, scripts, and images (`manifest.json` log included) for design & implementation study.
+
+### Quick Start (macOS)
+
+Requires **macOS**, **Google Chrome 120+**, **Node.js 22+**, and optionally **OBS Studio** (for screen recording). No build step or `npm install` needed for daily use.
+
+1. Clone the repository and start the local companion server:
+   ```sh
+   git clone https://github.com/bymayrian/pagekeep.git
+   cd pagekeep
+   npm start
+   ```
+   *(Or double-click `启动留页.command` in Finder.)*
+2. Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select the `extension/` folder.
+3. Click **Connect Extension (连接插件)** in the local library page, copy the pairing code, and paste it into the PageKeep extension settings.
+4. *(Optional)* Enable the OBS WebSocket server (`Tools → WebSocket Server Settings`) and enter your port (`4455`) and password in PageKeep settings to enable motion recording.
+
+### License
+
+Released under the [MIT License](LICENSE).
