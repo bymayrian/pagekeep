@@ -1,13 +1,127 @@
 import { post, upload } from './api.js';
 import { inspectPage, prepareFull, scrollFull, restoreFull } from './page.js';
 
-export const CAPTURE_ENGINE = '0.2.8';
+export const CAPTURE_ENGINE = '0.2.9';
 
 export const wait = ms => new Promise(r => setTimeout(r, ms));
 let lastCaptureAt = 0;
 
-export const inject = async (id, func, args = []) =>
-  (await chrome.scripting.executeScript({ target: { tabId: id }, func, args, injectImmediately: true }))[0].result;
+export function cleanCaptureUrl(rawUrl = '') {
+  return String(rawUrl || '').replace(/#token=[a-f0-9]+/gi, '');
+}
+
+export function describeTabTarget(tab) {
+  if (!tab) {
+    return { canScreenshot: false, canFull: false, canRegion: false, canArchive: false, canResources: false, isSystemPage: true, itemUrl: '', domain: '未找到标签页', defaultTitle: '' };
+  }
+  const rawUrl = cleanCaptureUrl(tab.url || tab.pendingUrl || '');
+  const ownBase = chrome.runtime.getURL('');
+
+  // 1. Standard HTTP / HTTPS pages (including 127.0.0.1:38477 gallery, localhost dev servers, and direct image URLs!)
+  if (/^https?:\/\//i.test(rawUrl)) {
+    const u = new URL(rawUrl);
+    const isOwnGallery = u.host === '127.0.0.1:38477';
+    const isDirectImg = /\.(png|jpe?g|webp|gif|svg|avif|bmp)(\?|#|$)/i.test(u.pathname);
+    const domain = isOwnGallery ? '留页收藏画廊 · 127.0.0.1' : (isDirectImg ? `${u.hostname} · 图片直存` : u.hostname);
+    const fallbackTitle = isOwnGallery ? '留页 · 灵感收藏画廊' : (tab.title || decodeURIComponent(u.pathname.split('/').pop() || '') || u.hostname);
+    return {
+      canScreenshot: true,
+      canFull: true,
+      canRegion: true,
+      canArchive: true,
+      canResources: true,
+      isSystemPage: false,
+      isOwnExt: false,
+      isDirectImg,
+      rawUrl,
+      itemUrl: rawUrl,
+      domain,
+      defaultTitle: (isOwnGallery && (!tab.title || tab.title === '留页') ? '留页 · 灵感收藏画廊' : fallbackTitle).trim().slice(0, 300)
+    };
+  }
+
+  // 2. PageKeep's own built-in extension pages (library.html, options.html, etc.)
+  if (rawUrl.startsWith(ownBase)) {
+    const u = new URL(rawUrl);
+    const slug = u.pathname.replace(/^\//, '') || 'extension';
+    return {
+      canScreenshot: true,
+      canFull: true,
+      canRegion: true,
+      canArchive: false,
+      canResources: false,
+      isSystemPage: false,
+      isOwnExt: true,
+      rawUrl,
+      itemUrl: `https://pagekeep.local/${slug}`,
+      domain: '留页内置页面',
+      defaultTitle: (tab.title && tab.title !== '留页' ? tab.title : '留页 · 灵感收藏画廊').trim().slice(0, 300)
+    };
+  }
+
+  // 3. Local files (file://), inline data:image/*, or blob:* opened in browser
+  if (/^(file:|data:|blob:)/i.test(rawUrl)) {
+    let fname = '浏览器图片';
+    if (/^file:/i.test(rawUrl)) {
+      try { fname = decodeURIComponent(new URL(rawUrl).pathname.split('/').pop() || '本地文件'); } catch {}
+    } else if (/^data:image\/([a-z0-9+]+)/i.test(rawUrl)) {
+      fname = `内联图片.${/^data:image\/([a-z0-9+]+)/i.exec(rawUrl)[1].replace('jpeg', 'jpg')}`;
+    }
+    const isFile = /^file:/i.test(rawUrl);
+    return {
+      canScreenshot: true,
+      canFull: isFile,
+      canRegion: isFile,
+      canArchive: false,
+      canResources: false,
+      isSystemPage: false,
+      isOwnExt: false,
+      isLocalFile: isFile,
+      rawUrl,
+      itemUrl: `https://localfile.pagekeep.local/${encodeURIComponent(fname)}`,
+      domain: isFile ? '本地文件 / 图片' : '浏览器内联图片',
+      defaultTitle: (tab.title || fname).trim().slice(0, 300)
+    };
+  }
+
+  // 4. Chrome internal pages (chrome://newtab, chrome://extensions, etc.)
+  const stamp = new Date().toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return {
+    canScreenshot: false,
+    canFull: false,
+    canRegion: false,
+    canArchive: false,
+    canResources: false,
+    isSystemPage: true,
+    rawUrl,
+    itemUrl: `https://recording.pagekeep.local/${Date.now()}`,
+    domain: '新窗口起始页 · 支持直接录屏',
+    defaultTitle: `网页探索录屏 · ${stamp}`
+  };
+}
+
+function translateChromeError(err) {
+  const msg = String(err?.message || err || '');
+  if (/file:\/\//i.test(msg) || /allow access to file URLs/i.test(msg)) {
+    return new Error('首次截取本地文件，请在 chrome://extensions 点开留页「详情」，开启「允许访问文件网址」后再点一次即可！');
+  }
+  if (/Cannot access a chrome:\/\/|Cannot access contents of url "chrome:/i.test(msg)) {
+    return new Error('浏览器内置系统页（chrome://）受内核保护不支持直接截图，请使用「录屏」捕获窗口。');
+  }
+  return err instanceof Error ? err : new Error(msg);
+}
+
+export async function inject(id, func, args = []) {
+  try {
+    const view = globalThis.chrome?.extension?.getViews?.({ tabId: id })?.[0];
+    if (view) {
+      return args.length ? func(...args, view) : func(view);
+    }
+    return (await chrome.scripting.executeScript({ target: { tabId: id }, func, args, injectImmediately: true }))[0].result;
+  } catch (e) {
+    throw translateChromeError(e);
+  }
+}
 
 export async function setJobState(value) {
   await chrome.storage.session.set({ job: { ...value, at: Date.now() } });
@@ -21,7 +135,6 @@ export async function activeTab(tabID) {
 }
 
 export async function captureVisibleBlob(tabID) {
-  // Chrome limits captureVisibleTab to 2 calls/sec; record timestamp AFTER capture finishes and auto-retry on quota!
   for (let attempt = 0; attempt < 4; attempt++) {
     await wait(Math.max(0, 560 - (Date.now() - lastCaptureAt)));
     const tab = await activeTab(tabID);
@@ -36,7 +149,7 @@ export async function captureVisibleBlob(tabID) {
         await wait(600);
         continue;
       }
-      throw e;
+      throw translateChromeError(e);
     }
   }
 }
@@ -45,7 +158,7 @@ export async function ensureCover(item, blob) {
   if (item.assets?.some(a => a.kind === 'cover')) return;
   const image = await createImageBitmap(blob);
   const w = Math.min(720, image.width);
-  const canvas = new OffscreenCanvas(w, Math.round(w * image.height / image.width));
+  const canvas = new OffscreenCanvas(w, Math.max(1, Math.round(w * image.height / image.width)));
   canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
   image.close();
   await upload(item.id, await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.82 }), '封面.jpg', 'cover');
@@ -59,14 +172,14 @@ export async function captureFullPageBlobs(tabID, { keepPopupOpenHint = false, o
     if (info.singleScreen) {
       const blob = await captureVisibleBlob(tabID);
       const bitmap = await createImageBitmap(blob);
-      const details = { width: bitmap.width, height: bitmap.height, mode: 'viewport', scope: '此网站为单屏 3D/虚拟滚轮结构，无长网页高度，已保存当前高清画面' };
+      const details = { width: bitmap.width, height: bitmap.height, mode: 'viewport', scope: '当前页面为一屏高度，已保存高清完整画面' };
       bitmap.close();
       return {
         blob,
         first: blob,
-        name: '当前画面.png',
+        name: '整页画面.png',
         details,
-        message: '此网站采用单屏 3D 虚拟滚轮设计（没有传统长页面高度），已为你保存当前高清画面；动态内容推荐用「录屏」！'
+        message: `✓ 当前页面刚好一屏，已为你保存高清全画面（${details.width} × ${details.height} 像素）！`
       };
     }
     await wait(300);
@@ -82,7 +195,6 @@ export async function captureFullPageBlobs(tabID, { keepPopupOpenHint = false, o
       if (!canvas) {
         first = blob;
         const nativeScale = bitmap.width / info.width;
-        // Adaptively scale ultra-long Retina pages (e.g. Raycast 16,000+ CSS px / 32,000+ device px) smoothly without throwing errors
         const maxDimScale = 30000 / info.height;
         const maxAreaScale = Math.sqrt(105_000_000 / (info.width * info.height));
         scale = Math.min(nativeScale, maxDimScale, maxAreaScale);
@@ -114,7 +226,6 @@ export async function captureFullPageBlobs(tabID, { keepPopupOpenHint = false, o
     await setJobState({ busy: true, tabID, message: '正在合成高清长图并写入收藏库…' });
     let blob = await finalCanvas.convertToBlob({ type: 'image/png' });
     let name = '整页截图.png';
-    // Fallback to high-fidelity JPEG only if an ultra-noisy lossless PNG exceeds 140MB (server cap is 160MB)
     if (blob.size > 140 * 1024 * 1024) {
       blob = await finalCanvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
       name = '整页截图.jpg';
@@ -134,7 +245,7 @@ export async function captureFullPageBlobs(tabID, { keepPopupOpenHint = false, o
 
 export async function captureResources(tabID, item) {
   const page = await inject(tabID, inspectPage);
-  await upload(item.id, new Blob([page.html], { type: 'text/html' }), '页面DOM.html', 'resource', { source: page.url });
+  await upload(item.id, new Blob([page.html], { type: 'text/html' }), '页面DOM.html', 'resource', { source: cleanCaptureUrl(page.url) });
   const results = []; let bytes = 0; const deadline = Date.now() + 150000;
   for (let i = 0; i < page.resources.length; i++) {
     const url = page.resources[i];
@@ -159,48 +270,93 @@ export async function captureResources(tabID, item) {
     await setJobState({ busy: true, tabID, message: `前端资源 ${i + 1} / ${page.resources.length}` });
   }
   const saved = results.filter(r => r.status === 'saved').length;
-  await upload(item.id, new Blob([JSON.stringify({ url: page.url, createdAt: new Date().toISOString(), saved, attempted: results.length, totalDiscovered: page.totalResources, note: '发布后的前端资源，供研究使用；不包含服务端源码。DOM 未重写依赖路径，不承诺独立运行。未下载 API 响应、Cookie 或存储数据。', results }, null, 2)]), '资源清单.json', 'manifest');
+  await upload(item.id, new Blob([JSON.stringify({ url: cleanCaptureUrl(page.url), createdAt: new Date().toISOString(), saved, attempted: results.length, totalDiscovered: page.totalResources, note: '发布后的前端资源，供研究使用；不包含服务端源码。DOM 未重写依赖路径，不承诺独立运行。未下载 API 响应、Cookie 或存储数据。', results }, null, 2)]), '资源清单.json', 'manifest');
   return `已保存 DOM 和 ${saved} 个资源，${results.length - saved} 个未保存；详情见资源清单。`;
+}
+
+// If the tab is directly displaying a standalone image file (e.g. https://.../poster.jpg or data:image/...),
+// fetch its original untouched image bytes when possible; otherwise fall back cleanly to Retina viewport capture!
+async function tryFetchStandaloneImage(target) {
+  if (!/^data:image\//i.test(target.rawUrl) && !target.isDirectImg) return null;
+  try {
+    const resp = await fetch(target.rawUrl, { signal: AbortSignal.timeout(8000) });
+    if (!resp.ok) return null;
+    const ct = (resp.headers.get('content-type') || '').toLowerCase();
+    if (!ct.startsWith('image/')) return null;
+    const blob = await resp.blob();
+    if (!blob.size || blob.size > 140 * 1024 * 1024) return null;
+    const bitmap = await createImageBitmap(blob);
+    const width = bitmap.width;
+    const height = bitmap.height;
+    bitmap.close();
+    const ext = ct.includes('jpeg') ? 'jpg' : (ct.includes('webp') ? 'webp' : (ct.includes('gif') ? 'gif' : 'png'));
+    return { blob, name: `原图.${ext}`, details: { width, height, mode: 'original-image' } };
+  } catch {
+    return null;
+  }
 }
 
 export async function runDirectCapture(input, { keepPopupOpenHint = false, onCleanupChange = null } = {}) {
   const tab = await activeTab(input.tabID);
-  if (!/^https?:\/\//.test(tab.url || '')) throw new Error('请在普通网页使用留页。');
+  const target = describeTabTarget(tab);
+  if (!target.canScreenshot) {
+    throw new Error('当前为浏览器内置系统页（chrome://），受内核限制无法直接截图，请点击「录屏」录制窗口。');
+  }
   const title = typeof input.title === 'string' ? input.title.trim() : '';
   const itemPayload = {
-    url: tab.url,
-    title: title || tab.title,
+    url: target.itemUrl,
+    title: title || target.defaultTitle || tab.title || '浏览器收藏',
     ...(input.titleEdited === true && title ? { titleEdited: true } : {}),
     ...(input.note ? { note: input.note } : {}),
     ...(input.tags ? { tags: input.tags } : {})
   };
 
-  await setJobState({ busy: true, tabID: tab.id, message: input.mode === 'full' ? '正在测量网页总高度并准备长图拼接…' : '正在保存内容到收藏库…' });
+  await setJobState({ busy: true, tabID: tab.id, message: input.mode === 'full' ? '正在测量页面高度并准备拼接…' : '正在保存画面到收藏库…' });
 
   let item;
   let message = '✓ 已保存到本地收藏库。';
 
   if (input.mode === 'viewport') {
-    const blob = await captureVisibleBlob(tab.id);
-    const bitmap = await createImageBitmap(blob);
-    const details = { width: bitmap.width, height: bitmap.height, mode: 'viewport' };
-    bitmap.close();
-    item = await post('/api/items', itemPayload);
-    await upload(item.id, blob, '当前画面.png', 'screenshot', details);
-    await ensureCover(item, blob);
-    message = '✓ 当前画面截图已保存！';
+    const orig = await tryFetchStandaloneImage(target);
+    if (orig) {
+      item = await post('/api/items', itemPayload);
+      await upload(item.id, orig.blob, orig.name, 'screenshot', orig.details);
+      await ensureCover(item, orig.blob);
+      message = `✓ 原尺寸高清图片已保存（${orig.details.width} × ${orig.details.height} 像素）！`;
+    } else {
+      const blob = await captureVisibleBlob(tab.id);
+      const bitmap = await createImageBitmap(blob);
+      const details = { width: bitmap.width, height: bitmap.height, mode: 'viewport' };
+      bitmap.close();
+      item = await post('/api/items', itemPayload);
+      await upload(item.id, blob, '当前画面.png', 'screenshot', details);
+      await ensureCover(item, blob);
+      message = `✓ 当前画面截图已保存（${details.width} × ${details.height} 像素）！`;
+    }
   } else if (input.mode === 'full') {
-    const captured = await captureFullPageBlobs(tab.id, { keepPopupOpenHint, onCleanupChange });
-    item = await post('/api/items', itemPayload);
-    await upload(item.id, captured.blob, captured.name, 'screenshot', captured.details);
-    await ensureCover(item, captured.first);
-    message = captured.message;
+    if (!target.canFull) {
+      const blob = await captureVisibleBlob(tab.id);
+      const bitmap = await createImageBitmap(blob);
+      const details = { width: bitmap.width, height: bitmap.height, mode: 'viewport' };
+      bitmap.close();
+      item = await post('/api/items', itemPayload);
+      await upload(item.id, blob, '图片画面.png', 'screenshot', details);
+      await ensureCover(item, blob);
+      message = `✓ 图片已保存（${details.width} × ${details.height} 像素）！`;
+    } else {
+      const captured = await captureFullPageBlobs(tab.id, { keepPopupOpenHint, onCleanupChange });
+      item = await post('/api/items', itemPayload);
+      await upload(item.id, captured.blob, captured.name, 'screenshot', captured.details);
+      await ensureCover(item, captured.first);
+      message = captured.message;
+    }
   } else if (input.mode === 'archive') {
+    if (!target.canArchive) throw new Error('此页面类型不支持生成 MHTML 存档，请使用「截图」保存画面。');
     const screenshot = await captureVisibleBlob(tab.id);
     const bytes = await new Promise((resolve, reject) => {
       chrome.pageCapture.saveAsMHTML({ tabId: tab.id }, blob => {
         if (chrome.runtime.lastError) return reject(new Error(chrome.runtime.lastError.message));
-        if (!blob?.size) return reject(new Error('Chrome 未生成网页存档，请刷新网页后重试。'));
+        if (!blob?.size) return reject(new Error('Chrome 未生成网页存档，请刷新页面后重试。'));
         blob.arrayBuffer().then(resolve, reject);
       });
     });
@@ -209,6 +365,7 @@ export async function runDirectCapture(input, { keepPopupOpenHint = false, onCle
     await upload(item.id, bytes, '网页存档.mhtml', 'archive', { replay: '未验证；保存当前已加载页面，复杂交互和视频可能无法离线使用' });
     message = '✓ 网页存档已保存，可在收藏页打开检查。';
   } else if (input.mode === 'resources') {
+    if (!target.canResources) throw new Error('此页面类型无外部前端资源可收集，请使用「截图」保存画面。');
     const screenshot = await captureVisibleBlob(tab.id);
     item = await post('/api/items', itemPayload);
     await ensureCover(item, screenshot);

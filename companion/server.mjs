@@ -11,7 +11,7 @@ import { OBSConnector, launchOBS, isOBSInstalled } from './obs-launch.mjs';
 import { getAutostart, setAutostart } from './autostart.mjs';
 
 const project = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const mime = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm', '.mkv': 'video/x-matroska', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml' };
+const mime = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.avif': 'image/avif', '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm', '.mkv': 'video/x-matroska', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml' };
 const equal = (a, b) => typeof a === 'string' && Buffer.byteLength(a) === Buffer.byteLength(b) && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 function openNative(args) { if (process.platform !== 'darwin') throw new Error('此快捷操作目前支持 macOS。'); const child = spawn('/usr/bin/open', args, { detached: true, stdio: 'ignore' }); child.on('error', () => {}); child.unref(); }
 async function body(req, max = 1024 * 1024) {
@@ -115,7 +115,7 @@ export async function createApp({ root = process.env.PAGEKEEP_DATA_DIR || path.j
         const { asset, file, info } = await library.asset(match[1], match[2]);
         const ext = path.extname(file).toLowerCase();
         // Never execute downloaded HTML/JS/SVG on the trusted local application's origin.
-        const inline = (['screenshot', 'cover'].includes(asset.kind) && ['.png', '.jpg', '.jpeg'].includes(ext)) || (asset.kind === 'video' && ['.mp4', '.mov', '.webm', '.mkv'].includes(ext));
+        const inline = (['screenshot', 'cover'].includes(asset.kind) && ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.avif'].includes(ext)) || (asset.kind === 'video' && ['.mp4', '.mov', '.webm', '.mkv'].includes(ext));
         const headers = { 'Content-Type': inline ? mime[ext] : 'application/octet-stream', 'Content-Disposition': inline ? 'inline' : `attachment; filename*=UTF-8''${encodeURIComponent(asset.name)}`, 'Accept-Ranges': 'bytes' };
         let start = 0; let end = info.size - 1; let code = 200;
         if (req.headers.range) {

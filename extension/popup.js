@@ -1,10 +1,10 @@
 import { api, post, report, libraryTab } from './api.js';
-import { inspectPage, restoreFull } from './page.js';
-import { CAPTURE_ENGINE, inject, setJobState, runDirectCapture } from './capture.js';
+import { inspectPage, restoreFull, selectRegion } from './page.js';
+import { CAPTURE_ENGINE, describeTabTarget, inject, setJobState, runDirectCapture } from './capture.js';
 import { recordLastError, buildDiagnosticsMarkdown, openGitHubIssue } from './feedback.js';
 const $ = id => document.getElementById(id);
 const status = $('status');
-let tab; let isWebPage = false; let page; let previewReady = false; let connectingOBS = false;
+let tab; let isWebPage = false; let tabTarget = null; let page; let previewReady = false; let connectingOBS = false;
 let titleEdited = false; let noteEdited = false; let tagsEdited = false; let defaultTitle = '';
 let jobBusy = false; let startPending = false; let checkingRecording = false;
 let connectionKnown = false; let helperMode = false; let recordingSession = null; let browserRecording = null;
@@ -106,8 +106,15 @@ function syncRecordingBanner() {
 }
 
 function syncActionButtons() {
-  document.querySelectorAll('[data-mode]').forEach(b => { b.disabled = jobBusy || !isWebPage; });
-  // Screen recording works on BOTH regular webpages AND Chrome's New Tab / Google start page!
+  const canShot = Boolean(tabTarget?.canScreenshot);
+  document.querySelectorAll('[data-mode]').forEach(b => {
+    const m = b.dataset.mode;
+    if (m === 'archive') b.disabled = jobBusy || !tabTarget?.canArchive;
+    else if (m === 'resources') b.disabled = jobBusy || !tabTarget?.canResources;
+    else if (m === 'region') b.disabled = jobBusy || !tabTarget?.canRegion;
+    else b.disabled = jobBusy || !canShot;
+  });
+  // Screen recording works on ALL browser tabs (including 127.0.0.1:38477, extension pages, local files, and Chrome start page)!
   $('record').disabled = jobBusy || !tab;
   $('pageTitle').disabled = jobBusy || !tab;
 }
@@ -243,8 +250,7 @@ async function launchBrowserRecorder(forcePicker = false) {
   status.dataset.ok = 'false';
   report(status, '正在启动网页录屏…', false);
   try {
-    const rawUrl = tab.url || tab.pendingUrl || '';
-    const targetUrl = isWebPage ? rawUrl : `https://recording.pagekeep.local/${Date.now()}`;
+    const targetUrl = tabTarget?.itemUrl || `https://recording.pagekeep.local/${Date.now()}`;
     const title = $('pageTitle').value.trim() || defaultTitle || '网页录屏';
     const note = $('note').value.trim();
     const tags = $('tags').value.trim();
@@ -257,7 +263,7 @@ async function launchBrowserRecorder(forcePicker = false) {
     };
 
     // Fast path: 1-click direct current-tab recording via tabCapture + offscreen (NO picker box needed!)
-    if (!forcePicker && isWebPage && chrome.tabCapture?.getMediaStreamId && chrome.offscreen?.createDocument) {
+    if (!forcePicker && /^https?:\/\//i.test(tab.url || '') && chrome.tabCapture?.getMediaStreamId && chrome.offscreen?.createDocument) {
       try {
         const streamId = await new Promise((resolve, reject) => {
           chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id }, id => {
@@ -312,7 +318,7 @@ async function launchBrowserRecorder(forcePicker = false) {
 
     // Full-size tab picker path: defer creating item in 收藏库 until user actually confirms window sharing!
     let coverDataUrl = '';
-    if (isWebPage) {
+    if (tabTarget?.canScreenshot) {
       coverDataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'jpeg', quality: 82 }).catch(() => '');
     }
     await chrome.storage.session.set({ pendingRec: { itemPayload, coverDataUrl } });
@@ -329,7 +335,9 @@ async function startMode(mode, extra = {}, triggerBtn = null) {
   lastActiveMode = mode;
   syncErrorFeedbackBar('');
   if (mode === 'browserRecord') return launchBrowserRecorder();
-  if (!tab || !isWebPage) return notifyError('当前是浏览器起始页：请先输入网址打开网页后再截图，或直接点击「录屏」录制。');
+  if (!tab || !tabTarget?.canScreenshot) {
+    return notifyError('当前是浏览器系统起始页（chrome://）：受浏览器内核保护不支持直接截图，请点击「录屏」捕获画面，或打开任意网页/图片。');
+  }
   markButtonState(triggerBtn, 'loading');
   status.dataset.busy = 'true';
   status.dataset.ok = 'false';
@@ -353,21 +361,34 @@ async function startMode(mode, extra = {}, triggerBtn = null) {
       ...extra
     };
 
-    // Check whether Chrome's background Service Worker is running the latest engine;
-    // if Chrome still holds an older cached Service Worker in memory, run directly inside popup.js using freshly-loaded modules!
-    if (['viewport', 'full', 'archive', 'resources'].includes(mode)) {
-      const sw = await Promise.race([
-        chrome.runtime.sendMessage({ type: 'ping' }).catch(() => null),
-        new Promise(r => setTimeout(() => r(null), 400))
-      ]);
-      if (sw?.engine !== CAPTURE_ENGINE) {
-        await runDirectCapture(payload, {
-          keepPopupOpenHint: true,
-          onCleanupChange: id => { cleanupFullTabID = id; }
-        });
-        renderJob((await chrome.storage.session.get('job')).job);
-        return;
-      }
+    const sw = await Promise.race([
+      chrome.runtime.sendMessage({ type: 'ping' }).catch(() => null),
+      new Promise(r => setTimeout(() => r(null), 400))
+    ]);
+
+    if (['viewport', 'full', 'archive', 'resources'].includes(mode) && sw?.engine !== CAPTURE_ENGINE) {
+      await runDirectCapture(payload, {
+        keepPopupOpenHint: true,
+        onCleanupChange: id => { cleanupFullTabID = id; }
+      });
+      renderJob((await chrome.storage.session.get('job')).job);
+      return;
+    }
+
+    if (mode === 'region' && (sw?.engine !== CAPTURE_ENGINE || tabTarget.isOwnExt)) {
+      const token = crypto.randomUUID();
+      const itemPayload = {
+        url: tabTarget.itemUrl,
+        title: title || tabTarget.defaultTitle,
+        ...(payload.titleEdited ? { titleEdited: true } : {}),
+        ...(payload.note ? { note: payload.note } : {}),
+        ...(payload.tags ? { tags: payload.tags } : {})
+      };
+      await chrome.storage.session.set({ selection: { token, itemPayload, tabID: tab.id, url: tab.url, startedAt: Date.now() } });
+      await inject(tab.id, selectRegion, [token]);
+      await setJobState({ busy: true, tabID: tab.id, selecting: true, message: '在页面上拖动选择区域，Esc 取消。' });
+      window.close();
+      return;
     }
 
     const r = await chrome.runtime.sendMessage(payload);
@@ -524,37 +545,33 @@ async function updateConnection(initial = false) {
   syncRecordingBanner();
 
   tab = (await chrome.tabs.query({ active: true, currentWindow: true }))[0] || null;
-  const rawUrl = tab?.url || tab?.pendingUrl || '';
-  const isOwnLibrary = rawUrl.startsWith('http://127.0.0.1:38477') || rawUrl.startsWith(chrome.runtime.getURL('library.html'));
-  isWebPage = Boolean(tab && /^https?:\/\//.test(rawUrl) && !isOwnLibrary);
+  tabTarget = describeTabTarget(tab);
+  isWebPage = Boolean(tabTarget?.canScreenshot);
 
-  if (!tab || isOwnLibrary) {
-    tab = null;
-    $('pageTitle').value = '去打开一个喜欢的网站';
-    $('pageDomain').textContent = '当前为留页收藏库页面';
+  if (!tab) {
+    $('pageTitle').value = '未找到当前标签页';
+    $('pageDomain').textContent = '请激活一个浏览器窗口';
     $('titleHint').hidden = true;
     syncActionButtons();
-  } else if (!isWebPage) {
-    // Chrome New Tab Page (e.g. Chrome's built-in Google Search start page): allow screen recording immediately!
-    const stamp = new Date().toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-    defaultTitle = `网页探索录屏 · ${stamp}`;
+  } else if (!tabTarget.canScreenshot) {
+    // Chrome New Tab / internal chrome:// page: allow screen recording immediately!
+    defaultTitle = tabTarget.defaultTitle;
     $('pageTitle').value = defaultTitle;
     $('pageTitle').disabled = false;
-    $('pageDomain').textContent = '新窗口起始页 · 支持直接录屏';
+    $('pageDomain').textContent = tabTarget.domain;
     $('titleHint').textContent = '可改名';
     fitTitle();
     syncActionButtons();
-    // Auto-expand the screen recording panel on New Tab Page since recording is the primary action here!
     $('recordPanel').hidden = false;
-    report(status, '新标签页可直接点击「开始网页录屏」录制搜索全过程；进入具体网址后即可截图。', false);
+    report(status, '浏览器内置起始页可直接点击「开始录屏」录制搜索与操作全过程；任意网页、图片或收藏库页均可直接截图。', false);
   } else {
-    defaultTitle = (tab.title || new URL(rawUrl).hostname).trim().slice(0, 300);
+    defaultTitle = tabTarget.defaultTitle;
     $('pageTitle').value = defaultTitle;
     $('pageTitle').disabled = false;
-    $('pageDomain').textContent = new URL(rawUrl).hostname;
+    $('pageDomain').textContent = tabTarget.domain;
     fitTitle();
     syncActionButtons();
-    api(`/api/items/lookup?url=${encodeURIComponent(rawUrl)}`, { timeout: 4000 }).then(item => {
+    api(`/api/items/lookup?url=${encodeURIComponent(tabTarget.itemUrl)}`, { timeout: 4000 }).then(item => {
       if (!item) return;
       defaultTitle = item.title;
       if (!titleEdited) { $('pageTitle').value = item.title; fitTitle(); }
@@ -564,12 +581,14 @@ async function updateConnection(initial = false) {
       $('titleHint').textContent = '已收藏 · 追加素材';
       $('titleHint').dataset.saved = 'true';
     }).catch(() => {});
-    chrome.runtime.sendMessage({ type: 'inspect', tabID: tab.id }).then(r => {
-      if (r?.result) page = r.result;
-      else inject(tab.id, inspectPage).then(res => { if (res) page = res; }).catch(() => {});
-    }).catch(() => {
-      inject(tab.id, inspectPage).then(res => { if (res) page = res; }).catch(() => {});
-    });
+    if (tabTarget.canResources) {
+      chrome.runtime.sendMessage({ type: 'inspect', tabID: tab.id }).then(r => {
+        if (r?.result) page = r.result;
+        else inject(tab.id, inspectPage).then(res => { if (res) page = res; }).catch(() => {});
+      }).catch(() => {
+        inject(tab.id, inspectPage).then(res => { if (res) page = res; }).catch(() => {});
+      });
+    }
     const job = sessionState.job;
     if (job && Date.now() - job.at < 15000 && !String(job.message || '').includes('超过原画质拼接上限')) renderJob(job);
   }

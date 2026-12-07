@@ -1,6 +1,6 @@
 {
   "name": "pagekeep",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "private": true,
   "type": "module",
   "description": "留页 PageKeep — Chrome 网页灵感收藏、长图拼接与免安装交互录屏",

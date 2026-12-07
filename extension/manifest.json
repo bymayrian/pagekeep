@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
   "name": "留页 · 网站收藏",
-  "version": "0.2.8",
-  "description": "手动选择截图、OBS 录屏、网页存档或前端资源，保存在自己的本地收藏库。",
+  "version": "0.2.9",
+  "description": "手动选择截图、免安装网页录屏、网页存档或前端资源，保存在自己的本地收藏库。",
   "minimum_chrome_version": "120",
-  "permissions": ["activeTab", "tabCapture", "offscreen", "scripting", "storage", "unlimitedStorage", "pageCapture", "alarms"],
+  "permissions": ["activeTab", "contextMenus", "tabCapture", "offscreen", "scripting", "storage", "unlimitedStorage", "pageCapture", "alarms"],
   "host_permissions": ["http://127.0.0.1:38477/*"],
   "optional_host_permissions": ["https://*/*", "http://*/*"],
   "action": { "default_popup": "popup.html", "default_title": "留住这个网站" },

@@ -155,9 +155,14 @@ function render() {
 
   for (const item of matches) {
     const article = el('article', undefined, 'item');
-    const host = new URL(item.url).hostname.replace(/^www\./, '');
-    const isLocalRec = host === 'recording.pagekeep.local';
-    const displayHost = isLocalRec ? '录屏笔记' : host;
+    const u = new URL(item.url);
+    const host = u.hostname.replace(/^www\./, '');
+    const isLocalRec = ['recording.pagekeep.local', 'pagekeep.local', 'localfile.pagekeep.local'].includes(host);
+    const displayHost = host === 'recording.pagekeep.local'
+      ? '录屏笔记'
+      : (host === 'pagekeep.local' || u.host === '127.0.0.1:38477'
+        ? '留页画廊'
+        : (host === 'localfile.pagekeep.local' ? '本地图片' : host));
 
     const mediaWrap = el('div', undefined, 'media-wrap');
     const thumb = el('button', undefined, 'thumbnail');
@@ -453,10 +458,16 @@ function renderDetailAssets(item) {
 function detail(item) {
   selected = item;
   assetFilter = 'all';
-  const host = new URL(item.url).hostname.replace(/^www\./, '');
-  const isLocalRec = host === 'recording.pagekeep.local';
+  const u = new URL(item.url);
+  const host = u.hostname.replace(/^www\./, '');
+  const isLocalRec = ['recording.pagekeep.local', 'pagekeep.local', 'localfile.pagekeep.local'].includes(host);
+  const displayHost = host === 'recording.pagekeep.local'
+    ? '录屏笔记'
+    : (host === 'pagekeep.local' || u.host === '127.0.0.1:38477'
+      ? '留页画廊'
+      : (host === 'localfile.pagekeep.local' ? '本地图片' : host));
   $('detailTitle').textContent = item.title;
-  $('detailDomain').textContent = isLocalRec ? '录屏笔记' : host;
+  $('detailDomain').textContent = displayHost;
   $('editTitle').value = item.title;
   $('editTags').value = item.tags.join('，');
   $('editNote').value = item.note;
