@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-let token = sessionStorage.getItem('pagekeepToken') || '';
+let token = localStorage.getItem('pagekeepToken') || sessionStorage.getItem('pagekeepToken') || '';
 let items = [];
 let filter = 'all';
 let assetFilter = 'all';
@@ -34,6 +34,7 @@ document.addEventListener('keydown', e => {
 const fragment = new URLSearchParams(location.hash.slice(1));
 if (fragment.get('token')) {
   token = fragment.get('token');
+  localStorage.setItem('pagekeepToken', token);
   sessionStorage.setItem('pagekeepToken', token);
   history.replaceState(null, '', '/');
 }
@@ -61,7 +62,9 @@ const size = bytes => bytes > 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `
 const media = (item, asset) => `/media/${item.id}/${asset.id}`;
 
 async function api(route, data, method = 'POST') {
-  const options = { headers: { Authorization: `Bearer ${token}` } };
+  const headers = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const options = { headers };
   if (data !== undefined) {
     options.method = method;
     options.headers['Content-Type'] = 'application/json';
@@ -80,7 +83,12 @@ function say(message, bad = true) {
 
 async function refresh() {
   try {
-    await api('/api/session', {});
+    const sess = await api('/api/session', {});
+    if (sess?.token) {
+      token = sess.token;
+      localStorage.setItem('pagekeepToken', token);
+      sessionStorage.setItem('pagekeepToken', token);
+    }
     const [data, state] = await Promise.all([api('/api/items'), api('/api/status')]);
     items = data;
     $('path').textContent = state.root;
@@ -113,6 +121,7 @@ $('copyCode').onclick = async () => {
 
 $('login').onclick = async () => {
   token = $('pairCode').value.trim();
+  localStorage.setItem('pagekeepToken', token);
   sessionStorage.setItem('pagekeepToken', token);
   await refresh();
   if (items.length || !$('notice').textContent) $('pairDialog').close();

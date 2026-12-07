@@ -1,7 +1,7 @@
 import http from 'node:http';
 import { readFile, mkdir, stat } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
@@ -31,6 +31,8 @@ export async function createApp({ root = process.env.PAGEKEEP_DATA_DIR || path.j
   const obs = obsClient || new OBSClient(config); const recorder = new Recorder(obs, library, stateDir); await recorder.init();
   const obsConnector = new OBSConnector(obs, { ...obsConnectOptions, launcher: obsLauncher });
   const sessions = new Set();
+  const statelessCookie = () => createHmac('sha256', config.token).update('pagekeep-local-session-v1').digest('hex');
+  const cookieHeader = val => `pagekeep_session=${val}; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000`;
   const server = http.createServer(async (req, res) => {
     const address = server.address(); const authority = `127.0.0.1:${address.port}`; const origin = `http://${authority}`;
     const json = (status, value) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(value)); };
@@ -48,15 +50,17 @@ export async function createApp({ root = process.env.PAGEKEEP_DATA_DIR || path.j
     try {
       const bearer = req.headers.authorization?.replace(/^Bearer /, '');
       const cookie = /(?:^|;\s*)pagekeep_session=([a-f0-9]+)/.exec(req.headers.cookie || '')?.[1];
-      const authorized = equal(bearer, config.token) || (cookie && sessions.has(cookie) && !extensionOrigin);
+      const expectedCookie = statelessCookie();
+      const cookieValid = Boolean(cookie) && !extensionOrigin && (equal(cookie, expectedCookie) || sessions.has(cookie));
+      const authorized = equal(bearer, config.token) || cookieValid;
       if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/media/')) {
         if (!authorized) return json(401, { error: '请先在插件设置中填入本地助手的配对码。' });
       }
       const route = `${req.method} ${url.pathname}`;
       if (route === 'POST /api/session') {
-        const session = randomBytes(24).toString('hex'); sessions.add(session);
-        res.setHeader('Set-Cookie', `pagekeep_session=${session}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200`);
-        return json(200, { ok: true });
+        sessions.add(expectedCookie);
+        res.setHeader('Set-Cookie', cookieHeader(expectedCookie));
+        return json(200, { ok: true, ...(!extensionOrigin ? { token: config.token } : {}) });
       }
       if (route === 'GET /api/status') return json(200, { version: '0.1.0', root: library.root, recording: recorder.session, obsConfigured: Boolean(config.obsPassword), obsInstalled: await isOBSInstalled(), obsPort: config.obsPort, autostart: await getAutostart() });
       if (route === 'POST /api/autostart') { const input = await jsonBody(req); return json(200, await setAutostart(Boolean(input.enabled))); }
@@ -133,6 +137,9 @@ export async function createApp({ root = process.env.PAGEKEEP_DATA_DIR || path.j
       const allowed = { '/': 'index.html', '/app.js': 'app.js', '/style.css': 'style.css', '/favicon.svg': 'favicon.svg' };
       if (req.method !== 'GET' || !allowed[url.pathname]) return json(404, { error: '页面不存在。' });
       const file = path.join(project, 'companion/public', allowed[url.pathname]);
+      if (url.pathname === '/' && req.headers['sec-fetch-mode'] === 'navigate' && ['none', 'same-origin'].includes(req.headers['sec-fetch-site'])) {
+        res.setHeader('Set-Cookie', cookieHeader(expectedCookie));
+      }
       res.writeHead(200, { 'Content-Type': mime[path.extname(file)] || 'text/plain' }); res.end(await readFile(file));
     } catch (error) {
       if (res.headersSent) return res.destroy();
