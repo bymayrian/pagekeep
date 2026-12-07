@@ -7,7 +7,8 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { Library, readJSON, writeJSON } from './store.mjs';
 import { OBSClient, Recorder } from './obs.mjs';
-import { OBSConnector, launchOBS } from './obs-launch.mjs';
+import { OBSConnector, launchOBS, isOBSInstalled } from './obs-launch.mjs';
+import { getAutostart, setAutostart } from './autostart.mjs';
 
 const project = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const mime = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm', '.mkv': 'video/x-matroska', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml' };
@@ -57,7 +58,8 @@ export async function createApp({ root = process.env.PAGEKEEP_DATA_DIR || path.j
         res.setHeader('Set-Cookie', `pagekeep_session=${session}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200`);
         return json(200, { ok: true });
       }
-      if (route === 'GET /api/status') return json(200, { version: '0.1.0', root: library.root, recording: recorder.session, obsConfigured: Boolean(config.obsPassword), obsPort: config.obsPort });
+      if (route === 'GET /api/status') return json(200, { version: '0.1.0', root: library.root, recording: recorder.session, obsConfigured: Boolean(config.obsPassword), obsInstalled: await isOBSInstalled(), obsPort: config.obsPort, autostart: await getAutostart() });
+      if (route === 'POST /api/autostart') { const input = await jsonBody(req); return json(200, await setAutostart(Boolean(input.enabled))); }
       if (route === 'GET /api/items') return json(200, await library.list());
       if (route === 'GET /api/items/lookup') return json(200, await library.lookup(url.searchParams.get('url')));
       if (route === 'POST /api/items') return json(200, await library.upsert(await jsonBody(req)));
@@ -84,6 +86,14 @@ export async function createApp({ root = process.env.PAGEKEEP_DATA_DIR || path.j
         if (asset.kind === 'archive') openNative(['-a', 'Google Chrome', file]);
         else openNative(['-R', file]);
         return json(200, { ok: true });
+      }
+      match = /^\/api\/items\/([a-f0-9]{20})\/assets\/([a-f0-9-]+)$/.exec(url.pathname);
+      if (match && req.method === 'DELETE') {
+        const [, itemId, assetId] = match;
+        return json(200, await recorder.serial(async () => {
+          if (recorder.session?.itemID === itemId) throw Object.assign(new Error('这条收藏正在录制或收尾，请先停止录制后再删除素材。'), { status: 409 });
+          return library.removeAsset(itemId, assetId);
+        }));
       }
       if (route === 'POST /api/obs/config') {
         if (recorder.session) throw new Error('录制期间无法修改连接。');

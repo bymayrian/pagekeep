@@ -1,11 +1,154 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>留页 · 我的网页收藏</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/style.css"></head><body>
-<header class="top"><a href="/" class="brand"><span class="mark">留</span>留页 <span>PAGEKEEP</span></a><div class="nav"><span class="local"><i></i> 只在本机</span><button id="pair" class="text-button">连接插件</button></div></header>
-<main><section class="intro"><div><div class="eyebrow">YOUR LITTLE CORNER OF THE WEB</div><h1>喜欢的网页，<br>慢慢收藏。</h1><p>一些值得重看的画面、交互，和灵感。</p></div><div class="summary"><strong id="count">00</strong><span>页收藏</span></div></section>
-<div class="toolbar"><nav id="filters" aria-label="按素材类型筛选"><button data-kind="all" aria-pressed="true">全部</button><button data-kind="screenshot" aria-pressed="false">截图</button><button data-kind="video" aria-pressed="false">录屏</button><button data-kind="archive" aria-pressed="false">网页</button><button data-kind="resource" aria-pressed="false">资源</button></nav><label class="search"><span>⌕</span><input id="search" type="search" placeholder="搜索标题、网址或标签" aria-label="搜索收藏"></label></div>
-<div id="notice" role="status" aria-live="polite"></div><div id="grid" class="grid"></div>
-<section id="empty" class="empty" hidden><div class="empty-symbol">＋</div><h2>第一份灵感，从这里开始。</h2><p>打开一个喜欢的网站，点击 Chrome 工具栏里的「留页」。<br>选一种保存方式，它就会出现在这里。</p><button id="emptyPair" class="text-button">首次使用？连接插件 →</button></section>
-<footer><span>每一页，都有让你停留的理由。</span><span id="path"></span></footer></main>
-<dialog id="pairDialog"><div class="dialog-head"><h2>连接 Chrome 插件</h2><button class="close" data-close="pairDialog" aria-label="关闭">×</button></div><div class="dialog-body"><p>首次使用时，将配对码粘贴到插件的「设置 → 连接本地收藏库」。</p><label>本机配对码<input id="pairCode" type="password" autocomplete="off" placeholder="通过“启动留页.command”打开此页面"></label><div class="buttons"><button id="copyCode" class="primary">复制配对码</button><button id="login" class="secondary">使用此配对码连接</button></div><p class="hint">配对码用于访问本机收藏及 OBS 控制。关闭本地助手后，插件会显示未连接。</p><p id="pairStatus" role="status"></p></div></dialog>
-<dialog id="detailDialog" class="detail-dialog"><div class="dialog-head"><div><div id="detailDomain" class="eyebrow"></div><h2 id="detailTitle"></h2></div><button class="close" data-close="detailDialog" aria-label="关闭收藏详情">×</button></div><div class="detail-body"><div id="assets" class="assets"></div><aside><label>名称<input id="editTitle"></label><label>标签<input id="editTags" placeholder="动效，排版，导航"></label><label>喜欢哪里<textarea id="editNote" rows="5" placeholder="写下一句，下次更容易想起来。"></textarea></label><button id="saveMeta" class="primary">保存备注</button><p id="metaStatus" role="status"></p><div class="aside-links"><a id="original" target="_blank" rel="noopener noreferrer">打开原网站 ↗</a><button id="reveal" class="text-button">在 Finder 查看文件 ↗</button></div><p id="detailDate" class="hint"></p><button id="deleteItem" class="text-button delete-link detail-delete">删除收藏</button></aside></div></dialog>
-<dialog id="deleteDialog" aria-labelledby="deleteTitle" aria-describedby="deleteName deleteDescription"><div class="dialog-head"><h2 id="deleteTitle">删除这条收藏？</h2></div><div class="dialog-body"><p id="deleteName" class="delete-name"></p><p id="deleteDescription"></p><div class="buttons"><button id="cancelDelete" class="secondary" autofocus>取消</button><button id="confirmDelete" class="danger">删除收藏</button></div><p id="deleteStatus" class="error" role="alert"></p></div></dialog>
-<script type="module" src="/app.js"></script></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>留页</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <a href="/" class="brand">
+      <span class="mark" aria-hidden="true">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 3h10a2 2 0 0 1 2 2v15.2a.8.8 0 0 1-1.28.64L12 16.5l-5.72 4.34A.8.8 0 0 1 5 20.2V5a2 2 0 0 1 2-2z"/></svg>
+      </span>
+      <span>留页</span>
+    </a>
+
+    <label class="search">
+      <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7.5"/><path d="M20 20l-3.8-3.8"/></svg>
+      <input id="search" type="search" placeholder="搜索灵感、标题或标签…" aria-label="搜索收藏">
+    </label>
+
+    <div class="nav">
+      <button id="openFeedback" class="quiet-nav" type="button" data-tip="遇到问题或有建议？一键提交工单联系作者" data-tip-side="bottom" data-tip-align="end">问题反馈</button>
+      <button id="pair" class="quiet-nav" type="button" data-tip="查看本机配对码，连接 Chrome 插件" data-tip-side="bottom" data-tip-align="end">连接插件</button>
+      <button id="themeToggle" class="icon-btn" type="button" aria-label="切换深色或浅色外观" data-tip="切换浅色 / 深色画布" data-tip-side="bottom" data-tip-align="end">
+        <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        <svg class="icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <nav id="filters" class="filters" aria-label="按素材类型筛选">
+      <button data-kind="all" aria-pressed="true" type="button">全部</button>
+      <button data-kind="screenshot" aria-pressed="false" type="button">截图</button>
+      <button data-kind="video" aria-pressed="false" type="button">录屏</button>
+      <button data-kind="archive" aria-pressed="false" type="button">网页</button>
+      <button data-kind="resource" aria-pressed="false" type="button">资源</button>
+    </nav>
+
+    <div id="notice" role="status" aria-live="polite"></div>
+
+    <div id="grid" class="wall"></div>
+
+    <section id="empty" class="empty" hidden>
+      <h2>第一份灵感，从这里开始。</h2>
+      <p>打开喜欢的网站，点击右上角的留页书签，画面就会静静留在这里。</p>
+      <button id="emptyPair" class="quiet-nav" type="button">连接 Chrome 插件 →</button>
+    </section>
+
+    <footer>
+      <span><strong id="count">0</strong> 份本地收藏</span>
+      <span id="path"></span>
+    </footer>
+  </main>
+
+  <dialog id="pairDialog">
+    <div class="dialog-head">
+      <h2>连接 Chrome 插件</h2>
+      <button class="close" data-close="pairDialog" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="dialog-body">
+      <p>首次连接本地文件夹时，将配对码粘贴到插件「设置 → 连接本地收藏库」。</p>
+      <label>本机配对码
+        <input id="pairCode" type="password" autocomplete="off" placeholder="通过“启动留页.command”打开此页面">
+      </label>
+      <div class="buttons">
+        <button id="copyCode" class="primary" type="button">复制配对码</button>
+        <button id="login" class="secondary" type="button">使用此配对码连接</button>
+      </div>
+      <p id="pairStatus" role="status"></p>
+    </div>
+  </dialog>
+
+  <dialog id="detailDialog" class="detail-dialog">
+    <div class="dialog-head detail-head">
+      <div class="detail-title-wrap">
+        <div id="detailDomain" class="eyebrow"></div>
+        <h2 id="detailTitle"></h2>
+      </div>
+      <div class="detail-head-actions">
+        <button id="importBtn" class="ghost-action" type="button" data-tip="支持拖入或选择外部 MP4/MOV 录屏与图片" data-tip-side="bottom">+ 添加文件</button>
+        <input id="importFile" type="file" accept="video/*,image/*" multiple hidden>
+        <a id="original" class="ghost-action" target="_blank" rel="noopener noreferrer" data-tip="打开保存时的原始网页" data-tip-side="bottom">原网站 ↗</a>
+        <button id="reveal" class="ghost-action" type="button" data-tip="在 Finder 中打开本地文件夹" data-tip-side="bottom" data-tip-align="end">Finder ↗</button>
+        <button class="close" data-close="detailDialog" type="button" aria-label="关闭收藏详情">×</button>
+      </div>
+    </div>
+    <div class="detail-body">
+      <div class="assets-column">
+        <div id="assetTabs" class="asset-tabs" role="toolbar" aria-label="切换素材视图" hidden></div>
+        <div id="assets" class="assets"></div>
+      </div>
+      <aside class="detail-aside">
+        <label>名称<input id="editTitle"></label>
+        <label>标签<input id="editTags" placeholder="动效，排版，导航"></label>
+        <label>喜欢哪里<textarea id="editNote" rows="5" placeholder="记下一句当时的灵感…"></textarea></label>
+        <button id="saveMeta" class="primary wide" type="button">保存备注</button>
+        <p id="metaStatus" role="status"></p>
+        <div class="inspector-meta">
+          <p id="detailDate" class="hint"></p>
+          <button id="deleteItem" class="text-button delete-link detail-delete" type="button">删除整条收藏</button>
+        </div>
+      </aside>
+    </div>
+  </dialog>
+
+  <dialog id="deleteDialog" aria-labelledby="deleteTitle" aria-describedby="deleteName deleteDescription">
+    <div class="dialog-head">
+      <h2 id="deleteTitle">删除这条收藏？</h2>
+    </div>
+    <div class="dialog-body">
+      <p id="deleteName" class="delete-name"></p>
+      <p id="deleteDescription"></p>
+      <div class="buttons">
+        <button id="cancelDelete" class="secondary" type="button" autofocus>取消</button>
+        <button id="confirmDelete" class="danger" type="button">删除收藏</button>
+      </div>
+      <p id="deleteStatus" class="error" role="alert"></p>
+    </div>
+  </dialog>
+
+  <dialog id="feedbackDialog">
+    <div class="dialog-head">
+      <h2>问题反馈与联系作者</h2>
+      <button class="close" data-close="feedbackDialog" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="dialog-body">
+      <p>遇到某个网站截不全、录屏回放异常或功能建议，可一键预填环境信息发工单给作者（自动脱敏，不含配对码或隐私路径）。</p>
+      <div class="fb-kind-tabs" role="group" aria-label="反馈类型">
+        <button type="button" class="fb-kind-tab" data-fb-kind="bug" aria-pressed="true">功能报错 / 网页问题</button>
+        <button type="button" class="fb-kind-tab" data-fb-kind="feature" aria-pressed="false">功能建议 / 优化</button>
+      </div>
+      <label>简单描述一下（选填）
+        <textarea id="fbNote" rows="3" placeholder="例如：某个网站的整页截图下半段没显示，或录屏无法播放…"></textarea>
+      </label>
+      <div class="buttons">
+        <button id="fbSubmitIssue" class="primary" type="button">一键提交 GitHub 工单 ↗</button>
+        <button id="fbCopyDiag" class="secondary" type="button">复制环境信息</button>
+      </div>
+      <p id="fbStatus" role="status"></p>
+      <div class="fb-links">
+        <a href="https://github.com/bymayrian/PageKeep/issues" target="_blank" rel="noopener noreferrer">查看工单进度 ↗</a>
+        <a href="https://github.com/bymayrian/PageKeep" target="_blank" rel="noopener noreferrer">GitHub 仓库 ↗</a>
+        <a href="https://mayrian.top" target="_blank" rel="noopener noreferrer">联系作者 · mayrian.top ↗</a>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

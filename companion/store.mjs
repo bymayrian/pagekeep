@@ -123,4 +123,29 @@ export class Library {
     if (!file.startsWith(dir + path.sep)) throw new Error('素材路径无效。');
     return { asset, file, info: await stat(file) };
   }
+  async removeAsset(id, assetID) {
+    return this.serial(async () => {
+      const item = await this.get(id);
+      const index = item.assets.findIndex(a => a.id === assetID);
+      if (index === -1) throw Object.assign(new Error('找不到这份素材。'), { status: 404 });
+      const [asset] = item.assets.splice(index, 1);
+      const dir = await realpath(this.dir(id));
+      try {
+        const target = await realpath(path.join(dir, asset.file));
+        if (target.startsWith(dir + path.sep)) {
+          await rm(target, { force: true });
+          const parent = path.dirname(target);
+          if (parent !== dir && parent.startsWith(dir + path.sep)) {
+            const rest = await readdir(parent).catch(() => ['keep']);
+            if (!rest.length) await rm(parent, { recursive: true, force: true }).catch(() => {});
+          }
+        }
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+      }
+      item.updatedAt = new Date().toISOString();
+      await writeJSON(path.join(this.dir(id), '收藏信息.json'), item);
+      return item;
+    });
+  }
 }

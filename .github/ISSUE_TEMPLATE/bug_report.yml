@@ -1,0 +1,37 @@
+name: 问题反馈（报错 / 某个网站截不好）
+description: 遇到截图不全、录屏异常或收藏库预览问题时，请填写此工单帮助作者快速修复。
+title: "[问题反馈] "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: feature
+    attributes:
+      label: 出问题的功能
+      options:
+        - 截图 · 整页长图
+        - 截图 · 当前画面 / 选区域
+        - 免安装网页录屏
+        - OBS 专业录屏联动
+        - 网页存档 (MHTML) / 前端资源
+        - 收藏库画廊浏览 / 视频播放
+        - 本地目录连接 / 开机自启
+    validations:
+      required: true
+  - type: input
+    id: website
+    attributes:
+      label: 目标网页网址或域名（选填）
+      placeholder: 例如 https://www.raycast.com
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 遇到了什么现象？
+      description: 也可以直接粘贴插件里点「复制诊断信息」生成的内容。
+      placeholder: 点了哪个按钮、提示了什么错误，或者截出来的画面哪里不对…
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: 系统与浏览器环境（选填）
+      placeholder: 例如 macOS 15 · Chrome 131 · 留页 v0.2.8

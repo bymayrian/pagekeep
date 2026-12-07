@@ -1,17 +1,185 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>留页</title><link rel="stylesheet" href="ui.css"></head>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>留页</title>
+  <link rel="stylesheet" href="ui.css">
+</head>
 <body class="popup">
-<header><a class="brand" id="library" href="#" title="打开收藏库"><span class="mark">留</span>留页 <span class="en">PAGEKEEP</span></a><button id="settings" class="quiet" aria-label="打开设置">设置</button></header>
-<main>
-<label class="eyebrow title-label" for="pageTitle">收藏名称 <span>可修改，保存时生效</span></label><textarea id="pageTitle" class="title-input" rows="2" maxlength="300" placeholder="读取当前网页…" aria-describedby="titleHint" disabled></textarea><span id="titleHint" class="title-hint">默认使用网页标题；留空沿用默认名称。</span><p id="pageDomain" class="muted domain"></p>
-<div id="recording" class="recording" hidden><span class="dot"></span><span id="recordingLabel">OBS 正在录制</span><button id="stop" class="stop">停止并保存</button></div>
-<section class="actions" aria-label="选择保存方式">
-<details open><summary><span class="action-icon">▧</span><span><strong>截图</strong><small>留住排版、配色和细节</small></span><span class="chevron">⌄</span></summary><div class="segments"><button data-mode="viewport">当前画面</button><button data-mode="full">整页</button><button data-mode="region">选区域</button></div></details>
-<button id="record" class="action"><span class="action-icon">◉</span><span><strong>录屏</strong><small>用 OBS 留住交互和动效</small></span><span class="chevron">→</span></button>
-<button data-mode="archive" class="action"><span class="action-icon">▤</span><span><strong>网页存档</strong><small>保存已加载页面，供离线打开</small></span><span class="chevron">→</span></button>
-<button data-mode="resources" class="action"><span class="action-icon code">&lt;/&gt;</span><span><strong>前端资源</strong><small>收集页面 DOM、样式、脚本和素材</small></span><span class="chevron">→</span></button>
-</section>
-<section id="recordPanel" class="record-panel" hidden><div class="row"><h2>确认录制画面</h2><div><button id="openOBS" class="quiet">打开 OBS</button> <button id="refreshPreview" class="quiet">刷新预览</button></div></div><img id="preview" alt="OBS 当前输出画面预览" hidden><p id="obsInfo" class="muted" role="status" aria-live="polite">正在连接 OBS…</p><button id="obsSettings" class="quiet" hidden>设置 OBS 连接 →</button><label class="check"><input id="confirmPreview" type="checkbox" disabled>画面正确，开始录这个网站</label><button id="start" class="primary wide" disabled>开始录制</button><p class="hint">首次使用需在设置中连接 OBS；以后会自动启动并连接。OBS 捕获范围以预览为准，窗口和音频可在 OBS 中调整。</p></section>
-<details class="notes"><summary>备注与标签 <span class="muted">选填</span></summary><label>喜欢哪里<textarea id="note" rows="2" placeholder="例如：首屏的滚动过渡"></textarea></label><label>标签<input id="tags" placeholder="动效，排版，导航"></label></details>
-<p id="status" role="status" aria-live="polite">每次由你选择，内容保存在本机。</p>
-</main><footer><span id="connection" class="muted">检查本地助手…</span><button id="openLibrary" class="quiet">打开收藏库 ↗</button></footer>
-<script type="module" src="popup.js"></script></body></html>
+  <header>
+    <a class="brand" id="library" href="#" data-tip="点击打开你的本地网页收藏库" data-tip-side="bottom" data-tip-align="start">
+      <span class="mark" aria-hidden="true">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M7 3h10a2 2 0 0 1 2 2v15.2a.8.8 0 0 1-1.28.64L12 16.5l-5.72 4.34A.8.8 0 0 1 5 20.2V5a2 2 0 0 1 2-2z"/></svg>
+      </span>
+      <span>留页<span class="en">PAGEKEEP</span></span>
+    </a>
+    <div class="header-tools">
+      <button id="themeToggle" class="icon-btn" type="button" aria-label="切换深色或浅色外观" data-tip="切换浅色 / 深色界面外观" data-tip-side="bottom" data-tip-align="end">
+        <svg class="icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        <svg class="icon-moon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+      <button id="settings" class="pill-btn" type="button" aria-label="打开设置" data-tip="连接本地收藏库、开启开机后台自启或配置 OBS" data-tip-side="bottom" data-tip-align="end">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>设置</span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section class="target-card" aria-label="当前网页信息">
+      <div class="target-meta">
+        <div class="domain-wrap">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          <p id="pageDomain" class="domain">读取中…</p>
+        </div>
+        <span id="titleHint" class="title-hint" data-tip="同一个网页多次截图或录屏会自动归在同一条收藏下，不会建重复卡片" data-tip-side="bottom" data-tip-align="end">点击标题可改名</span>
+      </div>
+      <label class="sr-only" for="pageTitle">收藏名称</label>
+      <textarea id="pageTitle" class="title-input" rows="1" maxlength="300" placeholder="读取当前网页…" aria-describedby="titleHint" disabled></textarea>
+    </section>
+
+    <div id="recording" class="recording" hidden>
+      <span class="dot"></span>
+      <span id="recordingLabel">正在录制网页</span>
+      <button id="stop" class="stop" type="button" data-tip="结束当前录制并将视频文件自动归档到本页收藏" data-tip-align="end">停止并保存</button>
+    </div>
+
+    <section class="actions" aria-label="选择保存方式">
+      <div class="hero-card">
+        <div class="hero-head">
+          <span class="icon-box accent" aria-hidden="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+          </span>
+          <div class="hero-title">
+            <strong>截图 <span class="hero-badge">主推</span></strong>
+            <small>原像素高清直出 · 留住排版与配色细节</small>
+          </div>
+        </div>
+        <div class="segments">
+          <button data-mode="viewport" class="shot-btn shot-primary" type="button" data-tip="按屏幕原始视网膜清晰度，拍下眼前看到的这一屏画面（PNG）" data-tip-align="start">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 8h20"/></svg>
+            <strong>当前画面</strong>
+            <small>可见视口</small>
+          </button>
+          <button data-mode="full" class="shot-btn" type="button" data-tip="自动向下滚动并拼成完整长图（建议先滚一遍网页触发懒加载图片；拍完自动回到原位置）">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M12 6v12M8 14l4 4 4-4"/></svg>
+            <strong>整页</strong>
+            <small>长图拼接</small>
+          </button>
+          <button data-mode="region" class="shot-btn" type="button" data-tip="在网页上按住鼠标拖动框选任意局部区域；按键盘 Esc 键可随时取消" data-tip-align="end">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
+            <strong>选区域</strong>
+            <small>框选局部</small>
+          </button>
+        </div>
+      </div>
+
+      <div class="bento-grid">
+        <button id="record" class="bento-card" type="button" data-tip="把网页的滚动过渡、按钮动效和交互过程录成 60fps 高清视频（自带免安装录屏，也可选 OBS）" data-tip-align="start">
+          <span class="icon-box rec" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" fill="currentColor"/></svg>
+          </span>
+          <span class="bento-copy">
+            <strong>录屏</strong>
+            <small>交互与动效 · 免安装</small>
+          </span>
+        </button>
+
+        <button data-mode="archive" class="bento-card" type="button" data-tip="将当前网页打包成单个离线快照文件（MHTML），就算日后原网站改版或下线也能在 Chrome 打开回看" data-tip-align="end">
+          <span class="icon-box" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8v13H3V8"/><rect x="1" y="3" width="22" height="5" rx="2"/><path d="M10 12h4"/></svg>
+          </span>
+          <span class="bento-copy">
+            <strong>网页存档</strong>
+            <small>离线 MHTML</small>
+          </span>
+        </button>
+
+        <button data-mode="resources" class="bento-card wide-card" type="button" data-tip="下载页面公开的 HTML 结构、CSS 样式、JS 脚本与图片文件并生成清单，适合参考学习前端代码（首次会请求对应域名读取权限）">
+          <span class="icon-box" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          </span>
+          <span class="bento-copy">
+            <strong>前端资源</strong>
+            <small>收集页面 DOM、样式、脚本与图片素材</small>
+          </span>
+          <span class="chevron" aria-hidden="true">→</span>
+        </button>
+      </div>
+    </section>
+
+    <section id="recordPanel" class="record-panel" hidden>
+      <div class="native-rec-box">
+        <div class="row">
+          <h2>免安装录屏 <span class="hero-badge">支持新开网页</span></h2>
+          <button id="closeRecordPanel" class="quiet" type="button">收起</button>
+        </div>
+        <p class="rec-sub">完整记录鼠标移动、上下滚动与点击跳转；<strong>中途打开新标签页也能全程跟录</strong>。</p>
+        <button id="windowRecord" class="primary wide" type="button" data-tip="推荐：录制整个 Chrome 浏览器窗口——上下滚动、鼠标轨迹、点击打开新标签页或来回切页全都能录下来">录制整个浏览器操作（含新开页面）</button>
+        <div class="rec-alt-row">
+          <button id="browserRecord" class="quiet" type="button" data-tip="不用选窗口直接开录，但只固定录眼前这一个标签页，点开新页面不会跟着录">只录当前单页（不跟跳新页面）→</button>
+        </div>
+      </div>
+
+      <details id="obsDetails" class="obs-fold">
+        <summary data-tip="适合需要录麦克风配音讲解或几十分钟超长录制的进阶场景">
+          <span>进阶选项：使用 OBS 录屏</span>
+          <span id="obsQuickBadge" class="notes-badge">可选 ▾</span>
+        </summary>
+        <div class="obs-fold-body">
+          <div id="obsNotInstalled" class="obs-guide-box" hidden>
+            <p>这台电脑尚未安装 <strong>OBS Studio</strong>。日常录网页直接点上方的「开始网页录屏」即可；如果你需要专业高码率或混音录制，可免费安装 OBS：</p>
+            <a href="https://obsproject.com/download" target="_blank" rel="noopener noreferrer" class="secondary wide">前往官网下载 OBS Studio ↗</a>
+          </div>
+
+          <div id="obsControls">
+            <div class="row">
+              <span class="obs-label">OBS 画面预览</span>
+              <div class="row-actions">
+                <button id="openOBS" class="quiet" type="button" data-tip="把 OBS 软件窗口切到桌面最前面，方便你选定窗口来源或开启服务" data-tip-align="end">打开 OBS 窗口</button>
+                <button id="refreshPreview" class="quiet" type="button" data-tip="重新获取 OBS 当前画面，确认没有录成黑屏或其他窗口" data-tip-align="end">连接并预览</button>
+              </div>
+            </div>
+            <img id="preview" alt="OBS 当前输出画面预览" hidden>
+            <p id="obsInfo" class="muted" role="status" aria-live="polite">点击「连接并预览」读取 OBS 画面。</p>
+            <button id="obsSettings" class="quiet" type="button" hidden>去设置填写 OBS 密码 →</button>
+            <label class="check"><input id="confirmPreview" type="checkbox" disabled>画面正确，用 OBS 录这个网站</label>
+            <button id="start" class="secondary wide" type="button" disabled>使用 OBS 开始录制</button>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <details class="notes" id="notesDrawer">
+      <summary data-tip="采集前可随手记下灵感亮点和分类标签；不填也没关系，事后可在收藏库随时补充">
+        <span>备注与标签</span>
+        <span id="notesBadge" class="notes-badge">选填 ▾</span>
+      </summary>
+      <div class="notes-body">
+        <label>标签<input id="tags" placeholder="动效，排版，导航"></label>
+        <label>喜欢哪里<textarea id="note" rows="2" placeholder="例如：首屏的滚动过渡"></textarea></label>
+      </div>
+    </details>
+
+    <p id="status" role="status" aria-live="polite">每次由你选择，内容保存在本机。</p>
+    <div id="errorFeedbackBar" class="error-feedback-bar" hidden>
+      <span class="error-feedback-hint">遇到异常？可附带本条报错直接发给作者排查：</span>
+      <div class="error-feedback-actions">
+        <button id="copyDiagBtn" class="feedback-chip" type="button" data-tip="复制已脱敏的报错与环境信息" data-tip-align="start">复制诊断</button>
+        <button id="reportErrorBtn" class="feedback-chip primary-chip" type="button" data-tip="自动填好报错详情并打开 GitHub 工单页，点提交即可发给作者" data-tip-align="end">一键提工单 ↗</button>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <span id="connection" class="conn-pill" data-tip="所有图片、录像和网页文件都直接保存在你电脑本地，不上传任何云端" data-tip-align="start">检查本地助手…</span>
+    <div class="footer-right">
+      <button id="quickFeedbackBtn" class="quiet-foot-btn" type="button" data-tip="某个网站截不全或有改进建议？一键提交工单联系作者">反馈</button>
+      <button id="openLibrary" class="open-lib-btn" type="button" data-tip="在新标签页打开本地收藏画廊，浏览、搜索和管理全部收藏" data-tip-align="end">打开收藏库 ↗</button>
+    </div>
+  </footer>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

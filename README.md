@@ -2,82 +2,61 @@
 
 **中文** | [English](#english)
 
-**留页（PageKeep）** 是给设计师与产品人做的网页灵感收藏夹（macOS Chrome 扩展）。看到惊艳的网页排版、配色与交互动效时，可以随手按需截图、联动 OBS 录下高帧率交互动效、保存离线快照，或收集前端公开资源。所有内容保存在本机收藏库，之后可随时按标题、备注或标签检索回看。
+**留页（PageKeep）** 是给设计师与产品人做的本地优先网页灵感收藏夹（Chrome Manifest V3 扩展）。看到惊艳的网页排版、配色与交互动效时，可以随手按需拍下高清截图、自适应拼接超长整页、**免安装直接录制浏览器滚动与跨标签页交互**、保存离线快照，或收集前端公开资源。所有内容保存在本机收藏画廊，随时按标题、备注或标签检索回看。
 
-## 第一次使用
+## 第一次使用（装上即用 · 零配置）
 
-需要 macOS、Google Chrome 120 或更新版本，以及 Node.js 22 或更新版本。录屏另需 OBS Studio，内置的 obs-websocket 版本须为 5.3.0 或更新版本。留页无需构建，日常使用无需安装 npm 依赖或配置 API Key。[OBS 录制目录接口文档](https://github.com/obsproject/obs-websocket/blob/master/docs/generated/protocol.md#setrecorddirectory)
+### 1. 加载 Chrome 扩展（完成这步即可直接使用！）
 
-可以从 GitHub 下载源码并解压，也可以用 Git 克隆。
+1. 下载或克隆本仓库：
+   ```sh
+   git clone https://github.com/bymayrian/PageKeep.git
+   cd PageKeep
+   ```
+2. 在 Chrome 地址栏输入 `chrome://extensions`，打开右上角「开发者模式」。
+3. 点击「加载已解压的扩展程序」，选择本仓库里的 **`extension` 文件夹**。
+4. 在 Chrome 工具栏把「留页 · 网站收藏」固定。
 
-```sh
-git clone https://github.com/bymayrian/pagekeep.git
-cd pagekeep
-```
+**现在就可以在任意网页点击「截图」「录屏」「网页存档」或「前端资源」了！** 插件内置了本机浏览器直存库（IndexedDB）与无框瀑布流灵感画廊，**无需打开终端、无需启动后台或填写配对码**，点击「打开收藏库 ↗」即可浏览或下载原文件。
 
-### 1. 启动本地助手
+---
 
-在项目目录运行 `npm start`，也可以双击 **`启动留页.command`**。保持终端窗口开着，助手会在 Chrome 打开本地收藏页。
+### 2. 可选进阶：同步到本机普通文件夹 & 开机后台静默运行
 
-文件默认存到项目目录下的 **`收藏库/`**。需要指定其他位置时，在启动前设置 `PAGEKEEP_DATA_DIR` 为目标目录的绝对路径。
+如果你希望采集的文件直接以普通文件夹形式实时写进本机磁盘（默认保存在项目目录下的 **`收藏库/`**，也可通过环境变量 `PAGEKEEP_DATA_DIR` 指定路径）：
 
-### 2. 加载 Chrome 扩展
+1. 双击本目录里的 **`启动留页.command`**（会自动转入后台静默运行并在浏览器打开本地收藏页，随后可直接关闭终端窗口；需要 Node.js 22+）。
+2. 在收藏页右上角点击「连接插件」复制配对码 → 打开插件「设置」粘贴并保存；可顺手开启「开机静默自启」。
 
-1. 在 Chrome 地址栏输入 `chrome://extensions`。
-2. 打开右上角「开发者模式」。
-3. 点击「加载已解压的扩展程序」，选择本目录的 **`extension` 文件夹**。
-4. 在 Chrome 工具栏的扩展菜单中，把「留页 · 网站收藏」固定。
+### 3. 网页交互录屏（内置免安装录屏 + 外部视频拖入 + 可选 OBS 联动）
 
-这是本地开发版，尚未发布到 Chrome 应用商店。移动源码目录后需要重新加载扩展。
-
-### 3. 配对收藏库
-
-1. 在本地收藏页点击「连接插件」，复制配对码。
-2. 打开留页插件 →「设置」。
-3. 粘贴配对码，点击「连接并保存」。
-
-完成这一步就可以截图、保存网页和收集前端资源。
-
-### 4. 配对 OBS（录屏时需要）
-
-1. 打开 OBS →「工具」→「WebSocket 服务器设置」。
-2. 启用 WebSocket 服务器，保留密码验证，复制服务器密码。
-3. 在留页设置里填入端口（默认 `4455`）和密码，点击「保存并检查 OBS」。
-4. 在 OBS 中选择要录制的 Chrome 窗口和音频。
-
-设置页的「备份并应用预设」会把输出改为与当前画布一致的分辨率、60fps、高质量和混合 MP4，并切到简单输出模式。应用前会备份当前设置，也可以恢复。**应用或恢复后，退出并重新打开 OBS 再录制**，让编码器和封装格式生效。录制前可在 OBS 预览中检查来源分辨率和裁切。
+- **内置免安装录屏（默认推荐）**：点击插件「录屏 → 录制整个浏览器操作（含新开页面）」，无需安装 OBS 或任何外部软件，完整记录鼠标轨迹、上下滚动与新打开的标签页，录完点击「停止共享」即自动归档并在收藏库内联播放。也支持一键静默只录当前单页。
+- **拖入外部录屏 / 图片**：若习惯使用 CleanShot X、Screen Studio 或系统录屏（`⇧⌘5`），点开收藏详情页直接将 MP4 / MOV / WebM 或图片拖入窗口即可归档。
+- **OBS Studio 专业联动（可选）**：需要麦克风解说或超长高码率录制时，可在 OBS 开启「工具 → WebSocket 服务器设置」（obs-websocket 5.3+），并在插件设置页填入端口（默认 `4455`）与密码连接；设置页支持一键备份并写入原画布尺寸 60fps MP4 高清预设。
 
 ## 平时怎么用
 
 | 想保存什么 | 操作 | 保存结果 |
 | --- | --- | --- |
-| 当前画面 | 点击「截图 → 当前画面」 | 原始采集像素的 PNG |
-| 长页面 | 点击「截图 → 整页」，保持标签页在前台 | 拼接 PNG；完成后恢复滚动位置 |
-| 一小块设计 | 点击「截图 → 选区域」，在网页上拖动 | 局部 PNG；Esc 取消 |
-| 交互与动效 | 点击「录屏」，检查 OBS 预览并勾选确认，再开始 | 你操作网站，完成后点击「停止并保存」 |
-| 离线网页 | 点击「网页存档」 | MHTML；从收藏详情用 Chrome 打开检查 |
-| 前端实现参考 | 点击「前端资源」，允许读取列出的资源域名 | DOM、样式、脚本、图片等文件及资源清单 |
+| 当前画面 | 点击「截图 → 当前画面」 | 原始视网膜清晰度 PNG |
+| 超长网页 | 点击「截图 → 整页」 | 自动滚动去重固定栏，自适应合成超长高清长图并恢复原滚动位置 |
+| 局部细节 | 点击「截图 → 选区域」，在网页上拖动框选 | 局部高清 PNG（按 `Esc` 取消） |
+| 交互与动效 | 点击「录屏」，选择浏览器窗口录屏（或单页/OBS） | 60fps 动态交互视频，收藏库直接内联回放 |
+| 离线网页 | 点击「网页存档」 | 单文件 MHTML 离线快照，原站改版或下线后仍可在 Chrome 打开 |
+| 前端实现参考 | 点击「前端资源」，授权读取资源域名 | 公开 DOM、样式、脚本、图片素材及 `资源清单.json` |
 
-同一页面的多次采集归入同一条收藏；不同页面分别保留。可以在采集时填写备注与标签，也可以在收藏详情里补充。标题、网址、备注和标签都能搜索。
+同一页面的多次采集会自动归入同一条收藏，支持单独删除某一份截图/录像，或整条删除收藏。
 
-OBS 录制前需要查看实际输出预览。插件使用 OBS 当前场景，不自动切换捕获来源。点击开始后可以关闭插件面板；红色 `REC` 标记表示本次会话仍在录制。录像直接写到收藏目录，结束后恢复原录制目录。用户自行启动的其他录制不会被插件主动接管。
+## 保存边界与隐私安全
 
-## 保存边界
+- **整页截图**：以开始采集时已加载的高度为准（建议先滚一遍触发懒加载），自动识别页面内部滚动容器并保留全屏背景层；单屏 3D 虚拟滚轮网站会自动保存当前高清视口并提示使用录屏。
+- **网页存档与前端资源**：网页存档保留已加载页面；前端资源仅收集公开发布的前端文件（最多 120 个资源、单文件 15MB、累计 100MB），不包含服务端源码，不携带 Cookie。
+- **纯本地隐私**：本地助手仅监听 `127.0.0.1:38477` 并校验配对码；下载的 HTML/JS/SVG 绝不在可信源下内联执行。无云同步、无统计暗桩、无外部服务器依赖。配对码与配置保存在 `.local/`（已被 `.gitignore` 忽略，请勿公开分享）。
 
-- **整页截图**以开始截图时已加载的高度为准。建议先浏览一遍，触发懒加载。虚拟列表、内部滚动区域、横向布局及随滚动变化的特效，适合分段截图或录屏。固定栏只保留一次，截图期间会暂停 CSS 动画，并在结束后恢复。单图上限为 6400 万像素、单边 32760 像素；超过上限会提示分段保存。
-- **网页存档**保留已加载页面，不承诺完整离线交互。在线接口、流媒体、WebGL、登录状态和未来浏览器兼容性，都可能影响回看。重要动效建议同时录屏。
-- **前端资源**用于阅读和研究，保存的是公开发布的前端文件；不包含后端源码，不重写依赖路径，不承诺独立运行。最多尝试 120 个资源、每个 15MB、累计约 100MB、最长 150 秒。失败或跳过的 URL 与原因会写入 `资源清单.json`。下载请求不携带网站 Cookie，部分鉴权资源可能失败。
-- **录像验证**会检查文件存在且非空。收藏页播放成功后显示浏览器实际解码的尺寸和时长；帧率标注来自 OBS 录制设置。MKV 或部分编码可能需要用系统播放器打开，建议使用 MP4 / H.264。
+## 问题反馈与联系作者
 
-## 文件、隐私与恢复
-
-素材和每条收藏的 `收藏信息.json` 都是普通本地文件，直接备份整个「收藏库」即可。卸载扩展时文件会保留。在收藏详情里删除收藏会一并删除对应的本地文件。
-
-助手仅监听 `127.0.0.1:38477`，通过配对码验证扩展。下载的 HTML、脚本和 SVG 不在收藏页的可信来源下执行。项目没有云同步、统计上报或外部 AI 服务。
-
-配对码和 OBS 连接配置保存在 `.local/config.json`（仅当前用户可读写）；录制会话和画质备份也在 `.local`。不要公开分享 `.local` 或带登录内容的收藏文件。
-
-如果助手中途退出，OBS 可能继续录制。重新启动助手后，点击插件里的「停止并保存」可尝试恢复会话。如果已在 OBS 手动停止，打开录屏面板会尝试整理现有文件。原视频始终保留在对应收藏目录。
+- **插件内一键提工单**：遇到报错时，小窗与录屏页会自动弹出「一键提工单 ↗」，自动附带已脱敏的报错信息、触发功能、目标网站域名与浏览器环境跳转至 [GitHub Issues](https://github.com/bymayrian/PageKeep/issues/new)；日常也可通过小窗底栏「反馈」、设置页或收藏画廊右上角「问题反馈」随时提交。
+- **联系作者**：[github.com/bymayrian/PageKeep](https://github.com/bymayrian/PageKeep) · [mayrian.top](https://mayrian.top)
 
 ## 开发与验证
 
@@ -85,16 +64,6 @@ OBS 录制前需要查看实际输出预览。插件使用 OBS 当前场景，�
 npm run check
 npm test
 ```
-
-- `extension/`：无需构建的 Chrome Manifest V3 扩展。
-- `companion/`：Node.js 本地助手、OBS WebSocket 适配器和收藏页。
-- `tests/core.test.mjs`：文件保存、访问边界、视频 Range 请求和 OBS 会话恢复等检查。
-- `tests/obs-wire.test.mjs`：OBS WebSocket 密码握手、并行请求配对、事件与断线处理。
-- `tests/obs-launch.test.mjs`：OBS 延迟启动、连接重试与鉴权错误。
-
-可选的 Chrome 集成验证需要已安装 Playwright 和 Google Chrome。先关闭本地助手，运行 `node scripts/ui-fixture.mjs` 启动独立测试站点，再从项目目录的另一个终端设置 `PAGEKEEP_PLAYWRIGHT` 为本地 Playwright 包的 `index.mjs` 绝对路径，运行 `node scripts/browser-qa.mjs`。测试使用临时浏览器资料夹，截图和结果保存在 `output/playwright/`。
-
-OBS 接口行为已对照 [官方录制接口实现](https://github.com/obsproject/obs-websocket/blob/master/src/requesthandler/RequestHandler_Record.cpp) 和 [官方配置接口实现](https://github.com/obsproject/obs-websocket/blob/master/src/requesthandler/RequestHandler_Config.cpp) 核查：录制请求需要等待实际状态，写入编码设置后需要重新初始化 OBS 输出。
 
 ## 许可证
 
@@ -106,29 +75,31 @@ OBS 接口行为已对照 [官方录制接口实现](https://github.com/obsproje
 
 ## English
 
-**PageKeep (留页)** is a local-first Chrome extension for designers and product builders on macOS to save inspiring web designs before they change or go offline.
+**PageKeep (留页)** is a local-first Chrome extension (Manifest V3) for designers and product builders to capture and organize inspiring web designs, layouts, and interactive motion before websites change or go offline.
 
-Whenever you come across great typography, layout, or motion design, PageKeep lets you capture it directly into a searchable local library—with tags, notes, and zero cloud dependencies:
+### Highlights
 
-- **Screenshots**: Viewport PNG, stitched full-page PNG (pausing CSS animations & deduplicating sticky headers), or region selection.
-- **Motion Recording**: Paired with **OBS Studio** (`obs-websocket` 5.3+) for 60fps MP4 interaction & motion capture straight into your collection folder.
-- **Offline Web Snapshots**: Single-file MHTML archives for offline inspection.
-- **Frontend Assets**: Collect publicly served DOM, stylesheets, scripts, and images (`manifest.json` log included) for design & implementation study.
+- **Zero-Setup Out of the Box**: Load the unpacked `extension/` folder in `chrome://extensions` and capture right away—built-in IndexedDB vault and frameless Masonry inspiration gallery work standalone with zero terminal setup.
+- **Crisp Retina Screenshots**: Viewport PNG, region selection, and adaptive ultra-long full-page stitching (handles SPA scroll containers, preserves 100vh fixed backdrops, deduplicates sticky navbars, and restores scroll position).
+- **Built-in Zero-Install Screen Recording**: Record full browser window interactions (cursor path, smooth scrolling, and newly opened tabs) or single-tab motion at up to 60fps with instant inline playback—plus drag-and-drop external video import and optional **OBS Studio** (`obs-websocket` 5.3+) integration.
+- **Offline Snapshots & Frontend Assets**: Single-file MHTML archives and publicly served DOM/CSS/JS/image asset bundles with manifest logs.
+- **Optional Local Folder Sync**: Double-click `启动留页.command` (or run `npm start` with Node.js 22+) on macOS to store every item as plain files in Finder with optional background login autostart.
+- **1-Click Privacy-Safe Issue Reporting**: Inline diagnostic & pre-filled [GitHub Issue](https://github.com/bymayrian/PageKeep/issues/new) generator with automatic token and path redaction.
 
-### Quick Start (macOS)
+### Quick Start
 
-Requires **macOS**, **Google Chrome 120+**, **Node.js 22+**, and optionally **OBS Studio** (for screen recording). No build step or `npm install` needed for daily use.
-
-1. Clone the repository and start the local companion server:
+1. Clone the repository:
    ```sh
-   git clone https://github.com/bymayrian/pagekeep.git
-   cd pagekeep
-   npm start
+   git clone https://github.com/bymayrian/PageKeep.git
+   cd PageKeep
    ```
-   *(Or double-click `启动留页.command` in Finder.)*
-2. Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select the `extension/` folder.
-3. Click **Connect Extension (连接插件)** in the local library page, copy the pairing code, and paste it into the PageKeep extension settings.
-4. *(Optional)* Enable the OBS WebSocket server (`Tools → WebSocket Server Settings`) and enter your port (`4455`) and password in PageKeep settings to enable motion recording.
+2. Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select the `extension/` directory.
+3. *(Optional)* For plain Finder folder storage or OBS Studio control on macOS, double-click `启动留页.command` and pair once in extension settings.
+
+### Feedback & Contact
+
+- Issues & Feature Requests: [github.com/bymayrian/PageKeep/issues](https://github.com/bymayrian/PageKeep/issues)
+- Author: [Mayrian (mayrian.top)](https://mayrian.top)
 
 ### License
 

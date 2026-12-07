@@ -9,42 +9,137 @@ export function inspectPage() {
   clone.querySelectorAll('[data-pagekeep-overlay]').forEach(e => e.remove());
   return { title: document.title, url: location.href, html: '<!DOCTYPE html>\n' + clone.outerHTML, resources: [...urls].slice(0, 120), totalResources: urls.size, viewport: { width: innerWidth, height: innerHeight, dpr: devicePixelRatio } };
 }
+
 export function prepareFull() {
-  if (window.__pagekeepFull) throw new Error('整页截图正在进行。');
-  const width = innerWidth; const height = Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight || 0);
-  if (height > 24000) throw new Error('页面超过 24000 像素，请分段截图或保存网页存档。');
-  if (document.documentElement.scrollWidth > width + 8) throw new Error('页面存在横向滚动，请使用当前画面或局部截图。');
-  const style = document.createElement('style');
-  style.textContent = 'html{scroll-behavior:auto!important;scroll-snap-type:none!important}*,*::before,*::after{animation-play-state:paused!important;transition:none!important;caret-color:transparent!important}';
-  const state = { x: scrollX, y: scrollY, style, fixed: [], sticky: [] };
-  for (const e of document.querySelectorAll('body *')) {
-    const position = getComputedStyle(e).position;
-    if (position === 'fixed') state.fixed.push([e, e.style.getPropertyValue('visibility'), e.style.getPropertyPriority('visibility')]);
-    if (position === 'sticky') { state.sticky.push([e, e.style.getPropertyValue('position'), e.style.getPropertyPriority('position')]); e.style.setProperty('position', 'relative', 'important'); }
+  if (window.__pagekeepFull) {
+    if (window.__pagekeepFull.startedAt && Date.now() - window.__pagekeepFull.startedAt < 45000) {
+      throw new Error('整页截图正在进行，请稍候。');
+    }
+    try {
+      const old = window.__pagekeepFull;
+      for (const [e, v, p] of old.fixed || []) { if (v) e.style.setProperty('visibility', v, p); else e.style.removeProperty('visibility'); }
+      for (const [e, v, p] of old.sticky || []) { if (v) e.style.setProperty('position', v, p); else e.style.removeProperty('position'); }
+      old.style?.remove?.();
+    } catch {}
+    delete window.__pagekeepFull;
   }
-  document.documentElement.append(style); window.__pagekeepFull = state; scrollTo({ left: 0, top: 0, behavior: 'instant' });
-  return { width, height, viewportHeight: innerHeight };
+  const width = innerWidth;
+  const docHeight = Math.max(
+    document.documentElement.scrollHeight,
+    document.body?.scrollHeight || 0,
+    document.documentElement.offsetHeight,
+    document.body?.offsetHeight || 0
+  );
+
+  // Detect internal scroll wrapper if html/body is locked to 100vh (common in modern SPAs & Lenis/React apps)
+  let scroller = null;
+  let height = docHeight;
+  let viewportHeight = innerHeight;
+
+  if (height <= innerHeight + 24) {
+    let best = null;
+    let bestHeight = height;
+    for (const el of document.querySelectorAll('main, [data-scroll-container], body > div, body > div > div, body *')) {
+      if (el.clientHeight < innerHeight * 0.6 || el.clientWidth < innerWidth * 0.5) continue;
+      if (el.scrollHeight <= el.clientHeight + 32) continue;
+      const cs = getComputedStyle(el);
+      if (/(auto|scroll|overlay)/.test(cs.overflowY)) {
+        if (el.scrollHeight > bestHeight) {
+          best = el;
+          bestHeight = el.scrollHeight;
+        }
+      }
+    }
+    if (best) {
+      scroller = best;
+      height = best.scrollHeight;
+      viewportHeight = best.clientHeight;
+    }
+  }
+
+  // Cap extreme infinite-scroll feeds at 45,000 CSS px (~55 screens) instead of throwing an error
+  height = Math.min(height, 45000);
+
+  const singleScreen = height <= innerHeight + 24;
+  const style = document.createElement('style');
+  style.textContent = 'html,body{scroll-behavior:auto!important;scroll-snap-type:none!important}*,*::before,*::after{transition:none!important;caret-color:transparent!important}';
+
+  const state = {
+    startedAt: Date.now(),
+    scroller,
+    x: scroller ? scroller.scrollLeft : scrollX,
+    y: scroller ? scroller.scrollTop : scrollY,
+    style,
+    fixed: [],
+    sticky: []
+  };
+
+  if (!singleScreen) {
+    for (const e of document.querySelectorAll('body *')) {
+      const cs = getComputedStyle(e);
+      if (cs.position === 'fixed') {
+        const rect = e.getBoundingClientRect();
+        // Only hide fixed navbars/floating widgets (< 45% viewport height); never blank out full-screen 100vh backgrounds/canvases!
+        const isFullBackdrop = rect.width >= innerWidth * 0.85 && rect.height >= innerHeight * 0.6;
+        if (!isFullBackdrop) {
+          state.fixed.push([e, e.style.getPropertyValue('visibility'), e.style.getPropertyPriority('visibility')]);
+        }
+      } else if (cs.position === 'sticky') {
+        state.sticky.push([e, e.style.getPropertyValue('position'), e.style.getPropertyPriority('position')]);
+        e.style.setProperty('position', 'relative', 'important');
+      }
+    }
+  }
+
+  document.documentElement.append(style);
+  window.__pagekeepFull = state;
+  if (!singleScreen) {
+    if (scroller) scroller.scrollTo({ left: 0, top: 0, behavior: 'instant' });
+    else scrollTo({ left: 0, top: 0, behavior: 'instant' });
+  }
+  return { width, height: singleScreen ? innerHeight : height, viewportHeight: singleScreen ? innerHeight : viewportHeight, singleScreen };
 }
+
 export function scrollFull(y) {
-  const state = window.__pagekeepFull; if (!state) throw new Error('截图会话已结束。');
+  const state = window.__pagekeepFull;
+  if (!state) throw new Error('截图会话已结束。');
   if (y > 0) state.fixed.forEach(([e]) => e.style.setProperty('visibility', 'hidden', 'important'));
-  scrollTo({ left: 0, top: y, behavior: 'instant' }); return { y: scrollY, width: innerWidth, height: innerHeight };
+  if (state.scroller) {
+    state.scroller.scrollTo({ left: 0, top: y, behavior: 'instant' });
+    state.scroller.dispatchEvent(new Event('scroll'));
+    return { y: state.scroller.scrollTop, width: innerWidth, height: state.scroller.clientHeight };
+  }
+  scrollTo({ left: 0, top: y, behavior: 'instant' });
+  window.dispatchEvent(new Event('scroll'));
+  return { y: scrollY, width: innerWidth, height: innerHeight };
 }
+
 export function restoreFull() {
-  const s = window.__pagekeepFull; if (!s) return;
-  for (const [e, value, priority] of s.fixed) { if (value) e.style.setProperty('visibility', value, priority); else e.style.removeProperty('visibility'); }
-  for (const [e, value, priority] of s.sticky) { if (value) e.style.setProperty('position', value, priority); else e.style.removeProperty('position'); }
-  s.style.remove(); scrollTo({ left: s.x, top: s.y, behavior: 'instant' }); delete window.__pagekeepFull;
+  const s = window.__pagekeepFull;
+  if (!s) return;
+  for (const [e, value, priority] of s.fixed) {
+    if (value) e.style.setProperty('visibility', value, priority);
+    else e.style.removeProperty('visibility');
+  }
+  for (const [e, value, priority] of s.sticky) {
+    if (value) e.style.setProperty('position', value, priority);
+    else e.style.removeProperty('position');
+  }
+  s.style.remove();
+  if (s.scroller) s.scroller.scrollTo({ left: s.x, top: s.y, behavior: 'instant' });
+  else scrollTo({ left: s.x, top: s.y, behavior: 'instant' });
+  delete window.__pagekeepFull;
 }
+
 export function selectRegion(token) {
   document.querySelector('[data-pagekeep-overlay]')?.remove();
   const host = document.createElement('div'); host.dataset.pagekeepOverlay = 'true';
   host.style.cssText = 'position:fixed;inset:0;z-index:2147483647;cursor:crosshair;touch-action:none';
   const shadow = host.attachShadow({ mode: 'closed' });
-  const layer = document.createElement('div'); layer.style.cssText = 'position:absolute;inset:0;background:#10191644';
-  const label = document.createElement('div'); label.textContent = '拖动选择区域 · Esc 取消';
-  label.style.cssText = 'position:absolute;top:18px;left:50%;transform:translateX(-50%);background:#153c32;color:white;padding:10px 18px;border-radius:30px;font:14px system-ui;pointer-events:none';
-  const box = document.createElement('div'); box.style.cssText = 'position:absolute;border:2px solid #9ef0b5;background:#ffffff22;pointer-events:none;box-sizing:border-box';
+  const layer = document.createElement('div'); layer.style.cssText = 'position:absolute;inset:0;background:rgba(10,12,16,.38)';
+  const label = document.createElement('div'); label.textContent = '拖动框选截图区域 · Esc 取消';
+  label.style.cssText = 'position:absolute;top:18px;left:50%;transform:translateX(-50%);background:rgba(17,20,25,.9);color:#f5f7fa;border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(10px);box-shadow:0 8px 24px rgba(0,0,0,.28);padding:9px 16px;border-radius:99px;font:600 13px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;letter-spacing:.2px;pointer-events:none';
+  const box = document.createElement('div'); box.style.cssText = 'position:absolute;border:2px solid #2fb879;border-radius:3px;background:rgba(47,184,121,.08);box-shadow:0 0 0 1px rgba(0,0,0,.35);pointer-events:none;box-sizing:border-box';
   shadow.append(layer, box, label); document.documentElement.append(host);
   let start;
   const rect = e => ({ x: Math.min(start.x, e.clientX), y: Math.min(start.y, e.clientY), width: Math.abs(e.clientX - start.x), height: Math.abs(e.clientY - start.y), viewportWidth: innerWidth, viewportHeight: innerHeight });

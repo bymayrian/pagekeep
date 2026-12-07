@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>留页 · 浏览器操作录屏</title>
+  <link rel="stylesheet" href="ui.css">
+</head>
+<body class="recorder-page">
+  <div class="recorder-dock">
+    <header>
+      <span class="brand">
+        <span class="mark" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M7 3h10a2 2 0 0 1 2 2v15.2a.8.8 0 0 1-1.28.64L12 16.5l-5.72 4.34A.8.8 0 0 1 5 20.2V5a2 2 0 0 1 2-2z"/></svg>
+        </span>
+        <span>留页 · 浏览器操作录屏</span>
+      </span>
+      <span id="recTimer" class="state-pill">准备就绪</span>
+    </header>
+
+    <main class="recorder-main">
+      <div class="target-card">
+        <div class="target-meta">
+          <span class="domain-wrap">即将归档到收藏</span>
+        </div>
+        <p id="recTitle" class="rec-page-title">当前网页</p>
+      </div>
+
+      <div id="setupStage" class="rec-stage">
+        <ol class="rec-steps">
+          <li>点击下方黑色按钮，系统会弹出大号选择框（已自动切到<strong>「窗口」</strong>栏）。</li>
+          <li>点选你的 <strong>Google Chrome 窗口</strong> → 点击「分享」。</li>
+          <li>会自动切回刚才的网页！你上下滑动、点击按钮、<strong>打开新标签页</strong>都会全程录下来；录完点屏幕上的「停止共享」即自动保存。</li>
+        </ol>
+        <button id="pickBtn" class="primary wide" type="button">选择 Chrome 窗口并开始录制</button>
+      </div>
+
+      <div id="activeStage" class="rec-stage" hidden>
+        <div class="recording">
+          <span class="dot"></span>
+          <span id="activeSpec">正在录制 · 请在浏览器中自由操作</span>
+        </div>
+        <button id="finishBtn" class="stop-large wide" type="button">停止并保存到收藏库</button>
+        <p class="hint">提示：不要关闭本标签页；录完直接点「停止共享」或回到这里点上方红色按钮，会自动保存并关闭本页。</p>
+      </div>
+
+      <div id="doneStage" class="rec-stage" hidden>
+        <p id="doneMsg" class="rec-done-msg">✓ 录像已保存到收藏库！</p>
+        <div class="buttons">
+          <button id="viewLibBtn" class="primary wide" type="button">打开收藏库预览回放 ↗</button>
+        </div>
+      </div>
+
+      <p id="recStatus" role="status" aria-live="polite" hidden></p>
+      <div id="recFeedbackBar" class="error-feedback-bar" hidden>
+        <span class="error-feedback-hint">录屏遇到问题？可一键附带环境信息反馈给作者：</span>
+        <div class="error-feedback-actions">
+          <button id="recReportBtn" class="feedback-chip primary-chip" type="button">提交问题工单 ↗</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="recorder.js"></script>
+</body>
+</html>

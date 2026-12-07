@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>留页</title>
+  <link rel="icon" href="icons/32.png">
+  <link rel="stylesheet" href="library.css">
+</head>
+<body>
+  <header class="top">
+    <a href="library.html" class="brand">
+      <span class="mark" aria-hidden="true">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 3h10a2 2 0 0 1 2 2v15.2a.8.8 0 0 1-1.28.64L12 16.5l-5.72 4.34A.8.8 0 0 1 5 20.2V5a2 2 0 0 1 2-2z"/></svg>
+      </span>
+      <span>留页</span>
+    </a>
+
+    <label class="search">
+      <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7.5"/><path d="M20 20l-3.8-3.8"/></svg>
+      <input id="search" type="search" placeholder="搜索灵感、标题或标签…" aria-label="搜索收藏">
+    </label>
+
+    <div class="nav">
+      <button id="openFeedback" class="quiet-nav" type="button" data-tip="遇到问题或有建议？一键提交工单联系作者" data-tip-side="bottom" data-tip-align="end">问题反馈</button>
+      <button id="openSettings" class="quiet-nav" type="button" data-tip="打开插件设置" data-tip-side="bottom" data-tip-align="end">设置</button>
+      <button id="themeToggle" class="icon-btn" type="button" aria-label="切换深色或浅色外观" data-tip="切换浅色 / 深色画布" data-tip-side="bottom" data-tip-align="end">
+        <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        <svg class="icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <nav id="filters" class="filters" aria-label="按素材类型筛选">
+      <button data-kind="all" aria-pressed="true" type="button">全部</button>
+      <button data-kind="screenshot" aria-pressed="false" type="button">截图</button>
+      <button data-kind="video" aria-pressed="false" type="button">录屏</button>
+      <button data-kind="archive" aria-pressed="false" type="button">网页</button>
+      <button data-kind="resource" aria-pressed="false" type="button">资源</button>
+    </nav>
+
+    <div id="notice" role="status" aria-live="polite"></div>
+
+    <div id="grid" class="wall"></div>
+
+    <section id="empty" class="empty" hidden>
+      <h2>第一份灵感，从这里开始。</h2>
+      <p>打开喜欢的网站，点击右上角的留页书签，画面就会静静留在这里。</p>
+    </section>
+
+    <footer>
+      <span><strong id="count">0</strong> 份本地收藏</span>
+      <span id="path">浏览器本机收藏库</span>
+    </footer>
+  </main>
+
+  <dialog id="detailDialog" class="detail-dialog">
+    <div class="dialog-head detail-head">
+      <div class="detail-title-wrap">
+        <div id="detailDomain" class="eyebrow"></div>
+        <h2 id="detailTitle"></h2>
+      </div>
+      <div class="detail-head-actions">
+        <button id="importBtn" class="ghost-action" type="button" data-tip="支持拖入或选择外部 MP4/MOV 录屏与图片" data-tip-side="bottom">+ 添加文件</button>
+        <input id="importFile" type="file" accept="video/*,image/*" multiple hidden>
+        <a id="original" class="ghost-action" target="_blank" rel="noopener noreferrer" data-tip="打开保存时的原始网页" data-tip-side="bottom">原网站 ↗</a>
+        <button id="downloadAll" class="ghost-action" type="button" data-tip="下载本条收藏的全部素材原文件" data-tip-side="bottom" data-tip-align="end">下载全部 ↓</button>
+        <button class="close" data-close="detailDialog" type="button" aria-label="关闭收藏详情">×</button>
+      </div>
+    </div>
+    <div class="detail-body">
+      <div class="assets-column">
+        <div id="assetTabs" class="asset-tabs" role="toolbar" aria-label="切换素材视图" hidden></div>
+        <div id="assets" class="assets"></div>
+      </div>
+      <aside class="detail-aside">
+        <label>名称<input id="editTitle"></label>
+        <label>标签<input id="editTags" placeholder="动效，排版，导航"></label>
+        <label>喜欢哪里<textarea id="editNote" rows="5" placeholder="记下一句当时的灵感…"></textarea></label>
+        <button id="saveMeta" class="primary wide" type="button">保存备注</button>
+        <p id="metaStatus" role="status"></p>
+        <div class="inspector-meta">
+          <p id="detailDate" class="hint"></p>
+          <button id="deleteItem" class="text-button delete-link detail-delete" type="button">删除整条收藏</button>
+        </div>
+      </aside>
+    </div>
+  </dialog>
+
+  <dialog id="deleteDialog" aria-labelledby="deleteTitle" aria-describedby="deleteName deleteDescription">
+    <div class="dialog-head">
+      <h2 id="deleteTitle">删除这条收藏？</h2>
+    </div>
+    <div class="dialog-body">
+      <p id="deleteName" class="delete-name"></p>
+      <p id="deleteDescription"></p>
+      <div class="buttons">
+        <button id="cancelDelete" class="secondary" type="button" autofocus>取消</button>
+        <button id="confirmDelete" class="danger" type="button">删除收藏</button>
+      </div>
+      <p id="deleteStatus" class="error" role="alert"></p>
+    </div>
+  </dialog>
+
+  <dialog id="feedbackDialog">
+    <div class="dialog-head">
+      <h2>问题反馈与联系作者</h2>
+      <button class="close" data-close="feedbackDialog" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="dialog-body">
+      <p>遇到某个网站截不全、录屏回放异常或功能建议，可一键预填环境信息发工单给作者（自动脱敏，不含配对码或隐私路径）。</p>
+      <div class="fb-kind-tabs" role="group" aria-label="反馈类型">
+        <button type="button" class="fb-kind-tab" data-fb-kind="bug" aria-pressed="true">功能报错 / 网页问题</button>
+        <button type="button" class="fb-kind-tab" data-fb-kind="feature" aria-pressed="false">功能建议 / 优化</button>
+      </div>
+      <label>简单描述一下（选填）
+        <textarea id="fbNote" rows="3" placeholder="例如：某个网站的整页截图下半段没显示，或录屏无法播放…"></textarea>
+      </label>
+      <div class="buttons">
+        <button id="fbSubmitIssue" class="primary" type="button">一键提交 GitHub 工单 ↗</button>
+        <button id="fbCopyDiag" class="secondary" type="button">复制环境信息</button>
+      </div>
+      <p id="fbStatus" role="status"></p>
+      <div class="fb-links">
+        <a href="https://github.com/bymayrian/PageKeep/issues" target="_blank" rel="noopener noreferrer">查看工单进度 ↗</a>
+        <a href="https://github.com/bymayrian/PageKeep" target="_blank" rel="noopener noreferrer">GitHub 仓库 ↗</a>
+        <a href="https://mayrian.top" target="_blank" rel="noopener noreferrer">联系作者 · mayrian.top ↗</a>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module" src="library.js"></script>
+</body>
+</html>

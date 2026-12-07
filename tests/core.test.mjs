@@ -226,3 +226,22 @@ test('删除 API 保留鉴权；与 OBS 启动及收尾共用队列，录制中�
   await assert.rejects(lstat(app.library.dir(item.id)),{code:'ENOENT'});
   assert.equal((await fetch(route,{method:'DELETE',headers})).status,404);
 });
+
+test('单份素材删除仅移除目标文件并更新收藏信息，保留同条收藏下其他素材', async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'pagekeep-asset-del-')); const token = 'e'.repeat(64);
+  const app = await createApp({ root: path.join(root, 'library'), stateDir: path.join(root, 'state'), token });
+  await new Promise((resolve, reject) => { app.server.once('error', reject); app.server.listen(0, '127.0.0.1', resolve); });
+  t.after(async () => { await new Promise(resolve => app.server.close(resolve)); await rm(root, { recursive: true, force: true }); });
+  const base = `http://127.0.0.1:${app.server.address().port}`; const headers = { Authorization: `Bearer ${token}` };
+  const item = await app.library.upsert({ url: 'https://example.com/multi' });
+  const a1 = await app.library.addBuffer(item.id, Buffer.from('video-bad'), { name: 'bad.mp4', kind: 'video' });
+  const a2 = await app.library.addBuffer(item.id, Buffer.from('shot-keep'), { name: 'keep.png', kind: 'screenshot' });
+  assert.equal((await fetch(`${base}/api/items/${item.id}/assets/${a1.id}`, { method: 'DELETE' })).status, 401);
+  const res = await fetch(`${base}/api/items/${item.id}/assets/${a1.id}`, { method: 'DELETE', headers });
+  assert.equal(res.status, 200);
+  const updated = await res.json();
+  assert.equal(updated.assets.length, 1);
+  assert.equal(updated.assets[0].id, a2.id);
+  await assert.rejects(lstat(path.join(app.library.dir(item.id), a1.file)), { code: 'ENOENT' });
+  assert.equal(await readFile(path.join(app.library.dir(item.id), a2.file), 'utf8'), 'shot-keep');
+});

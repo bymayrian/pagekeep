@@ -1,0 +1,12 @@
+name: 功能建议与体验优化
+description: 希望留页支持新的收藏方式、快捷键或交互细节？欢迎告诉作者！
+title: "[建议] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: 你希望增加或改进什么？
+      placeholder: 例如：希望在某个场景下支持…
+    validations:
+      required: true

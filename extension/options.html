@@ -1,5 +1,152 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>留页 · 设置</title><link rel="stylesheet" href="ui.css"></head><body class="options"><header><span class="brand"><span class="mark">留</span>留页 <span class="en">PAGEKEEP</span></span><button id="library" class="quiet">打开收藏库 ↗</button></header><main><h1>准备好，随时收藏。</h1><p class="muted">首次连接一次。以后从 Chrome 工具栏打开留页，自选保存方式。</p>
-<section><h2>01 / 连接本地收藏库</h2><ol><li>双击项目目录里的 <code>启动留页.command</code>。</li><li>在自动打开的收藏页，点击“连接插件”，复制配对码。</li><li>粘贴到这里，点击连接。</li></ol><label>本地助手配对码<input id="token" type="password" autocomplete="off" placeholder="粘贴 64 位配对码"></label><button id="connect" class="primary">连接并保存</button><p id="helperStatus" class="status" role="status"></p><p class="hint">配对码只保存在本机 Chrome；截图、网页和视频保存为本地文件。助手仅监听本机 127.0.0.1。</p></section>
-<section><h2>02 / 连接 OBS</h2><p>打开 OBS → 工具 → WebSocket 服务器设置，启用服务器，并复制服务器密码。</p><label>端口<input id="port" type="number" min="1024" max="65535" value="4455"></label><label>服务器密码<input id="password" type="password" autocomplete="new-password" placeholder="填写 OBS WebSocket 密码"></label><button id="connectOBS" class="primary">保存并检查 OBS</button><p id="obsStatus" class="status" role="status"></p><p class="hint">OBS 密码由本地助手保存到权限为 0600 的配置文件中。录制前，在 OBS 选择 Chrome 窗口和需要的音频。</p></section>
-<section><h2>03 / 录屏画质</h2><p>预设会将当前 OBS 配置设为：<strong>输出匹配现有画布、60fps、高质量、混合 MP4</strong>，并切换到简单输出模式。源画面仍需足够清晰。</p><p class="hint">应用前会备份当前配置。写入预设或恢复后，请退出并重新打开 OBS，让全部设置生效。录制、直播或其他输出进行中无法修改；恢复需要切回同一份 OBS 配置。</p><div class="buttons"><button id="quality" class="primary">备份并应用预设</button><button id="restore" class="secondary">恢复原设置</button></div><p id="qualityStatus" class="status" role="status"></p></section>
-<section><h2>保存方式与边界</h2><p>整页截图保存开始采集时已加载的高度，固定栏只保留一次；内部滚动区域、虚拟列表或动态布局建议分段截图。网页存档为 MHTML，需从本机用 Chrome 打开验证，复杂交互和流媒体可能无法保留。</p><p>前端资源保存发布后的 DOM、样式、脚本与素材，并生成成功／失败清单；它适合研究，不包含后端源码，也不保证直接运行。仅在你选择此功能时申请对应资源域名权限。</p></section></main><script type="module" src="options.js"></script></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>留页 · 设置</title>
+  <link rel="stylesheet" href="ui.css">
+</head>
+<body class="options">
+  <header>
+    <span class="brand">
+      <span class="mark" aria-hidden="true">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M7 3h10a2 2 0 0 1 2 2v15.2a.8.8 0 0 1-1.28.64L12 16.5l-5.72 4.34A.8.8 0 0 1 5 20.2V5a2 2 0 0 1 2-2z"/></svg>
+      </span>
+      <span>留页<span class="en">PAGEKEEP</span></span>
+    </span>
+    <div class="header-tools">
+      <button id="themeToggle" class="icon-btn" type="button" title="切换深色 / 浅色外观" aria-label="切换深色或浅色外观">
+        <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        <svg class="icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+      <button id="library" class="pill-btn" type="button">打开收藏库 ↗</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="options-hero">
+      <h1>连接与采集设置</h1>
+      <p>首次配对一次，开启开机静默运行后随时点开即用，无需再开终端窗口。</p>
+    </div>
+
+    <div class="status-strip" aria-label="当前连接概览">
+      <div class="status-card">
+        <div>
+          <strong>本地收藏库助手</strong>
+          <span id="helperSummary">正在检测 127.0.0.1:38477…</span>
+        </div>
+        <span id="helperBadge" class="state-pill">检测中</span>
+      </div>
+      <div class="status-card">
+        <div>
+          <strong>网页录屏引擎</strong>
+          <span id="obsSummary">自带免安装录屏已就绪；OBS 为可选进阶项</span>
+        </div>
+        <span id="obsBadge" class="state-pill" data-ok="true">免安装可用</span>
+      </div>
+    </div>
+
+    <div class="options-grid">
+      <section>
+        <div class="step-head">
+          <span class="step-num">STEP 01</span>
+          <h2>连接本地收藏库 & 开机自动运行</h2>
+        </div>
+        <ol>
+          <li>双击一次项目目录里的 <code>启动留页.command</code>（会自动转入后台运行，随后可直接关闭窗口）。</li>
+          <li>在自动打开的收藏页右上角点击「连接插件」，复制配对码。</li>
+          <li>粘贴到下方并保存。</li>
+        </ol>
+        <label>本地助手配对码
+          <input id="token" type="password" autocomplete="off" placeholder="粘贴 64 位配对码">
+        </label>
+        <div class="buttons">
+          <button id="connect" class="primary" type="button" data-tip="验证配对码并保存到本机浏览器" data-tip-align="start">连接并保存</button>
+          <button id="autostartBtn" class="secondary" type="button" data-tip="开启后电脑每次开机都会在后台无感准备好，彻底告别手动打开黑框终端窗口" hidden>开启开机静默自启</button>
+        </div>
+        <p id="helperStatus" class="status" role="status"></p>
+        <p class="hint">开启「开机静默自启」后，每次开机都会在后台自动准备好，再也不用手动打开终端窗口。数据仅保存在本机。</p>
+      </section>
+
+      <section>
+        <div class="step-head">
+          <span class="step-num">可选进阶</span>
+          <h2>连接 OBS 专业录屏（不装也能录屏）</h2>
+        </div>
+        <p>插件已内置<strong>免安装网页录屏</strong>，日常录制直接点插件里的「录屏 → 开始网页录屏」即可！只有当你需要高码率原画或麦克风解说时，才需要配置 OBS：</p>
+        <div id="obsDownloadBanner" class="obs-download-card" hidden>
+          <span>检测到这台电脑尚未安装 OBS Studio。</span>
+          <a href="https://obsproject.com/download" target="_blank" rel="noopener noreferrer" class="pill-btn">去官网免费下载 OBS ↗</a>
+        </div>
+        <ol>
+          <li>打开 OBS → 顶部菜单「工具」→「WebSocket 服务器设置」。</li>
+          <li>勾选「启用 WebSocket 服务器」，复制「服务器密码」粘贴到下方。</li>
+        </ol>
+        <div class="form-grid-2">
+          <label>端口
+            <input id="port" type="number" min="1024" max="65535" value="4455">
+          </label>
+          <label>服务器密码
+            <input id="password" type="password" autocomplete="new-password" placeholder="填写 OBS WebSocket 密码">
+          </label>
+        </div>
+        <div class="buttons">
+          <button id="connectOBS" class="primary" type="button">保存并检查 OBS</button>
+        </div>
+        <p id="obsStatus" class="status" role="status"></p>
+      </section>
+
+      <section>
+        <div class="step-head">
+          <span class="step-num">可选进阶</span>
+          <h2>OBS 录屏画质一键优化</h2>
+        </div>
+        <p>一键将 OBS 设为：<strong>输出匹配画布分辨率、60fps、高质量、混合 MP4</strong>，并切到简单输出模式。</p>
+        <div class="buttons">
+          <button id="quality" class="primary" type="button" data-tip="自动备份你现在的 OBS 设置，并改为原画布尺寸、60fps 高清 MP4 输出" data-tip-align="start">备份并应用预设</button>
+          <button id="restore" class="secondary" type="button" data-tip="一键还原应用预设之前备份的原始 OBS 分辨率与编码设置">恢复原设置</button>
+        </div>
+        <p id="qualityStatus" class="status" role="status"></p>
+        <p class="hint">应用预设或恢复后，请退出并重开一次 OBS 让编码器完全生效。</p>
+      </section>
+
+      <section class="boundary-section">
+        <h2>保存方式与兼容说明</h2>
+        <p>如果你平时习惯使用 CleanShot X、Screen Studio 或系统自带录屏（⇧⌘5），也可以在收藏库点开任意网页详情，直接把录好的视频文件拖进去归档。</p>
+        <p>整页截图保存开始采集时已加载的高度；网页存档为 MHTML；前端资源保存公开的 DOM、样式、脚本与图片素材并生成清单。</p>
+      </section>
+
+      <section class="feedback-card" id="feedbackSection">
+        <div class="step-head">
+          <span class="step-num">支持与反馈</span>
+          <h2>遇到问题或有新想法？直接发工单给作者</h2>
+        </div>
+        <p>遇到某个网页截不全、录屏异常或功能建议，点击下方按钮即可自动填好环境信息（已脱敏，不含配对码与本地隐私）提交给作者。</p>
+        <div id="recentErrorBanner" class="recent-err-pill" hidden></div>
+        <div class="feedback-type-row" role="group" aria-label="反馈类型">
+          <button type="button" class="feedback-type-btn" data-fb-kind="bug" aria-pressed="true">功能报错 / 网页适配问题</button>
+          <button type="button" class="feedback-type-btn" data-fb-kind="feature" aria-pressed="false">功能建议 / 体验优化</button>
+        </div>
+        <label>相关网页地址（选填，仅提取网站域名协助复现）
+          <input id="feedbackUrl" type="url" autocomplete="off" placeholder="例如：https://www.raycast.com">
+        </label>
+        <label>简单描述一下（选填）
+          <textarea id="feedbackNote" rows="3" placeholder="例如：点击整页截图后下半段空白，或希望增加某个快捷操作…"></textarea>
+        </label>
+        <div class="buttons">
+          <button id="submitIssueBtn" class="primary" type="button" data-tip="自动填好标题、描述与环境诊断信息，打开 GitHub 新建工单页" data-tip-align="start">一键提交 GitHub 工单 ↗</button>
+          <button id="copyFeedbackDiagBtn" class="secondary" type="button" data-tip="没有 GitHub 账号？一键复制诊断信息，直接通过主页发给作者">复制诊断信息</button>
+        </div>
+        <p id="feedbackStatus" class="status" role="status"></p>
+        <div class="author-links">
+          <a href="https://github.com/bymayrian/PageKeep/issues" target="_blank" rel="noopener noreferrer">查看工单进度 (GitHub Issues) ↗</a>
+          <a href="https://github.com/bymayrian/PageKeep" target="_blank" rel="noopener noreferrer">项目开源仓库 ↗</a>
+          <a href="https://mayrian.top" target="_blank" rel="noopener noreferrer">联系作者 · mayrian.top ↗</a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script type="module" src="options.js"></script>
+</body>
+</html>
