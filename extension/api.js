@@ -4,6 +4,7 @@ export const BASE = 'http://127.0.0.1:38477';
 
 // Track which storage backend a given itemID was created in during the active session
 const helperItems = new Set();
+let syncingPromise = null;
 
 async function tryHelperFetch(route, options = {}) {
   const { token } = await chrome.storage.local.get('token');
@@ -24,6 +25,60 @@ async function tryHelperFetch(route, options = {}) {
     throw Object.assign(new Error(result.error || '操作失败。'), { code: result.code, status: response.status });
   }
   return result;
+}
+
+// Automatically merge any items temporarily captured into browser IndexedDB back into the local folder helper once online!
+export async function syncVaultToHelper() {
+  if (syncingPromise) return syncingPromise;
+  syncingPromise = (async () => {
+    try {
+      const status = await tryHelperFetch('/api/status', { timeout: 900 });
+      if (!status) return 0;
+      const staged = await vault.list().catch(() => []);
+      if (!staged.length) return 0;
+      let migrated = 0;
+      for (const item of staged) {
+        const helperItem = await tryHelperFetch('/api/items', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            url: item.url,
+            title: item.title,
+            titleEdited: true,
+            ...(item.note ? { note: item.note } : {}),
+            ...(item.tags?.length ? { tags: item.tags } : {})
+          }),
+          timeout: 5000
+        });
+        if (!helperItem) break;
+        let allAssetsOk = true;
+        for (const asset of item.assets || []) {
+          const blob = await vault.getAssetBlob(asset.id).catch(() => null);
+          if (!blob) continue;
+          const qs = new URLSearchParams({
+            name: asset.name,
+            kind: asset.kind,
+            details: JSON.stringify(asset.details || {})
+          });
+          const uploaded = await tryHelperFetch(`/api/items/${helperItem.id}/assets?${qs}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/octet-stream' },
+            body: blob,
+            timeout: 60000
+          });
+          if (!uploaded) { allAssetsOk = false; break; }
+        }
+        if (allAssetsOk) {
+          await vault.remove(item.id).catch(() => {});
+          migrated++;
+        }
+      }
+      return migrated;
+    } finally {
+      syncingPromise = null;
+    }
+  })();
+  return syncingPromise;
 }
 
 export async function api(route, options = {}) {
@@ -48,11 +103,16 @@ export async function api(route, options = {}) {
 
   // Adaptive dual-mode routes: use local folder helper if paired & online, otherwise seamlessly use built-in Vault!
   if (route === '/api/status') {
+    const { token } = await chrome.storage.local.get('token');
     const helper = await tryHelperFetch('/api/status', { timeout: options.timeout || 900 });
-    if (helper) return { ...helper, mode: 'helper' };
+    if (helper) {
+      syncVaultToHelper().catch(() => {});
+      return { ...helper, mode: 'helper', pairedButOffline: false };
+    }
     return {
       mode: 'builtin',
-      version: '0.2.0',
+      pairedButOffline: Boolean(token),
+      version: '0.2.9',
       root: '浏览器本机收藏库（免开后台，即点即存）',
       recording: null,
       obsInstalled: false,
@@ -104,7 +164,6 @@ export async function upload(id, blob, name, kind, details = {}) {
     });
     if (helper) return helper;
   } else {
-    // Also check if helper happens to own this item (e.g. from recorder.html window)
     const helper = await tryHelperFetch(`/api/items/${id}/assets?${qs}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/octet-stream' },
@@ -119,6 +178,7 @@ export async function upload(id, blob, name, kind, details = {}) {
 export async function libraryTab() {
   const helper = await tryHelperFetch('/api/status', { timeout: 800 });
   if (helper) {
+    await syncVaultToHelper().catch(() => {});
     const { token } = await chrome.storage.local.get('token');
     return chrome.tabs.create({ url: `${BASE}/#token=${encodeURIComponent(token || '')}` });
   }

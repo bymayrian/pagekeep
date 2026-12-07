@@ -1,4 +1,5 @@
 import { vault } from './vault.js';
+import { BASE, syncVaultToHelper } from './api.js';
 import { getLastError, buildDiagnosticsMarkdown, openGitHubIssue } from './feedback.js';
 
 const $ = id => document.getElementById(id);
@@ -660,3 +661,34 @@ $('fbCopyDiag').onclick = async () => {
 };
 
 await refresh();
+
+// If the user previously paired a local folder (token exists in chrome.storage.local)
+// but 127.0.0.1:38477 wasn't running when they opened library.html:
+// 1. Show a reassuring banner explaining their local folder items are safe on disk & new captures stage here.
+// 2. Auto-detect when 127.0.0.1:38477 comes online, merge any staged captures, and switch smoothly!
+(async () => {
+  const { token } = await chrome.storage.local.get('token');
+  if (!token) return;
+  const checkHelper = async () => {
+    try {
+      const r = await fetch(`${BASE}/api/status`, {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(900)
+      });
+      if (r.ok) {
+        await syncVaultToHelper().catch(() => {});
+        location.replace(`${BASE}/#token=${encodeURIComponent(token)}`);
+        return true;
+      }
+    } catch {}
+    return false;
+  };
+  if (await checkHelper()) return;
+  const banner = $('helperOfflineBanner');
+  if (banner) banner.hidden = false;
+  if (!items.length) {
+    $('empty').querySelector('h2').textContent = '当前为浏览器离线暂存区';
+    $('empty').querySelector('p').textContent = '你保存在电脑本地「收藏库」文件夹里的收藏都在硬盘中；双击“启动留页.command”即可打开完整收藏墙，或现在直接去任意网页截图暂存。';
+  }
+  setInterval(checkHelper, 2500);
+})();

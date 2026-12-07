@@ -523,8 +523,19 @@ async function updateConnection(initial = false) {
     obsInstalled = s.obsInstalled !== false;
     obsConfigured = Boolean(s.obsConfigured);
     syncOBSGuide();
-    $('connection').textContent = helperMode ? '● 本地目录已连接' : '● 本机直存已就绪';
-    $('connection').dataset.connected = 'true';
+    if (helperMode) {
+      $('connection').textContent = '● 本地目录已连接';
+      $('connection').dataset.connected = 'true';
+      $('connection').dataset.tip = '所有图片、录像和网页文件正实时写入你的本地“收藏库”文件夹';
+    } else if (s.pairedButOffline) {
+      $('connection').textContent = '● 离线暂存中（免后台可用）';
+      $('connection').dataset.connected = 'true';
+      $('connection').dataset.tip = '本地目录服务当前未开启，截图与录屏照常可用并暂存在浏览器中；下次双击“启动留页.command”后将自动合并回本地文件夹';
+    } else {
+      $('connection').textContent = '● 本机直存已就绪';
+      $('connection').dataset.connected = 'true';
+      $('connection').dataset.tip = '无需启动任何后台服务，所有内容直接保存在本机浏览器收藏库';
+    }
     syncRecordingBanner();
     if (s.recording?.phase === 'recording') $('recordPanel').hidden = true;
   } catch (e) {

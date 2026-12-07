@@ -90,7 +90,9 @@ $('connect').onclick = () => action('connect', 'helperStatus', async () => {
   if (!/^[a-f0-9]{64}$/.test(token)) throw new Error('请粘贴本地收藏页提供的完整 64 位配对码。');
   await chrome.storage.local.set({ token });
   const s = await api('/api/status', { requireHelper: true, timeout: 4000 });
-  report($('helperStatus'), `✓ 已连接本地文件夹！保存位置：${s.root}`);
+  const { syncVaultToHelper } = await import('./api.js');
+  const migrated = await syncVaultToHelper().catch(() => 0);
+  report($('helperStatus'), `✓ 已连接本地文件夹！保存位置：${s.root}${migrated ? `（已自动将 ${migrated} 条浏览器暂存收藏合并到本地文件夹）` : ''}`);
   $('port').value = s.obsPort;
   syncBadges({ ...s, mode: 'helper' });
 });
